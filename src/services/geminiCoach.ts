@@ -140,51 +140,6 @@ export async function askGeminiCoach(
 
   const apiKey = profile.geminiApiKey.trim();
 
-  // Soporte directo para Groq (gsk_...) 100% gratis sin tarjeta
-  if (apiKey.startsWith('gsk_')) {
-    const groqMessages = [
-      ...chatHistory
-        .filter((m) => m.sender === 'user' || m.sender === 'coach')
-        .slice(-10)
-        .map((m) => ({
-          role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
-          content: m.text,
-        })),
-      { role: 'user' as const, content: userMessage },
-    ];
-    const groqRes = await callGroqApi(apiKey, systemInstruction, groqMessages, 1600);
-    if (!groqRes.ok) {
-      return generateLocalFallbackResponse(
-        userMessage,
-        profile,
-        recentWorkouts,
-        statEntries,
-        `(Nota: error con Groq ${groqRes.error}, usando entrenador local)`
-      );
-    }
-    const rawContent = groqRes.text || '';
-    const jsonMatch = rawContent.match(/```json\s*([\s\S]*?)\s*```/);
-    let parsedWorkout: Workout | undefined = undefined;
-    if (jsonMatch && jsonMatch[1]) {
-      try {
-        const rawJson = JSON.parse(jsonMatch[1]);
-        parsedWorkout = {
-          ...rawJson,
-          id: 'ai_' + Date.now(),
-          status: 'planned',
-          scheduledDate: new Date().toISOString().split('T')[0],
-          generatedByAi: true,
-        };
-      } catch (err) {
-        console.warn('Could not parse workout JSON:', err);
-      }
-    }
-    return {
-      text: rawContent.replace(/```json[\s\S]*?```/, '').trim() || 'Aquí tienes tu sesión para hoy.',
-      workout: parsedWorkout,
-    };
-  }
-
   // Memoria de entrenamientos recientes (qué ha hecho y cómo se ha sentido)
   const historySummary = recentWorkouts
     .filter((w) => w.status === 'completed')
@@ -263,6 +218,51 @@ REGLAS VITALES E INQUEBRANTABLES:
    }
    \`\`\`
 `;
+
+  // Soporte directo para Groq (gsk_...) 100% gratis sin tarjeta
+  if (apiKey.startsWith('gsk_')) {
+    const groqMessages = [
+      ...chatHistory
+        .filter((m) => m.sender === 'user' || m.sender === 'coach')
+        .slice(-10)
+        .map((m) => ({
+          role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+          content: m.text,
+        })),
+      { role: 'user' as const, content: userMessage },
+    ];
+    const groqRes = await callGroqApi(apiKey, systemInstruction, groqMessages, 1600);
+    if (!groqRes.ok) {
+      return generateLocalFallbackResponse(
+        userMessage,
+        profile,
+        recentWorkouts,
+        statEntries,
+        `(Nota: error con Groq ${groqRes.error}, usando entrenador local)`
+      );
+    }
+    const rawContent = groqRes.text || '';
+    const jsonMatch = rawContent.match(/```json\s*([\s\S]*?)\s*```/);
+    let parsedWorkout: Workout | undefined = undefined;
+    if (jsonMatch && jsonMatch[1]) {
+      try {
+        const rawJson = JSON.parse(jsonMatch[1]);
+        parsedWorkout = {
+          ...rawJson,
+          id: 'ai_' + Date.now(),
+          status: 'planned',
+          scheduledDate: new Date().toISOString().split('T')[0],
+          generatedByAi: true,
+        };
+      } catch (err) {
+        console.warn('Could not parse workout JSON:', err);
+      }
+    }
+    return {
+      text: rawContent.replace(/```json[\s\S]*?```/, '').trim() || 'Aquí tienes tu sesión para hoy.',
+      workout: parsedWorkout,
+    };
+  }
 
   // Construir historial conversacional para que la IA recuerde mensajes anteriores
   const recentChatTurns = chatHistory
