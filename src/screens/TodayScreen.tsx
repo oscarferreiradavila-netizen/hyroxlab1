@@ -217,10 +217,19 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
                 : 'Tu Entrenador Personal (Evaluación Inicial)'}
             </Text>
           </View>
-          <View style={styles.badgeZeroImpact}>
+          <TouchableOpacity
+            style={styles.badgeZeroImpact}
+            onPress={() => updateProfile({ healthCheckCompleted: false })}
+          >
             <ShieldAlert size={14} color="#F59E0B" />
-            <Text style={styles.badgeZeroImpactText}>NO IMPACTO ACTIVO</Text>
-          </View>
+            <Text style={styles.badgeZeroImpactText}>
+              {profile.limitations && profile.limitations.length > 0
+                ? `${profile.limitations.length} LIMITACIÓN(ES) ✏️`
+                : profile.noImpactEnforced
+                ? 'NO IMPACTO ✏️'
+                : 'SIN LIMITACIONES ✏️'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* TEST DE NIVEL INICIAL DEL ENTRENADOR PERSONAL */}

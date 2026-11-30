@@ -44,6 +44,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     profile,
     activeWorkout,
     setActiveWorkout,
+    updateProfile,
     updateActiveSet,
     toggleSetCompleted,
     finishActiveWorkout,
@@ -54,6 +55,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [showCustomBuilder, setShowCustomBuilder] = useState(false);
   const [customTitle, setCustomTitle] = useState('Mi Entrenamiento');
   const [customModality, setCustomModality] = useState<TrainingModality>('strength');
+  const [newSportName, setNewSportName] = useState('');
   const [customExerciseName, setCustomExerciseName] = useState('');
   const [customWeight, setCustomWeight] = useState('');
   const [customReps, setCustomReps] = useState('');
@@ -267,8 +269,8 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
             {customModality === 'other_sport' && (
               <View style={{ marginBottom: 14 }}>
                 <Text style={styles.notesLabel}>SELECCIÓN RÁPIDA DE DEPORTE:</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {SPORT_PRESETS.map((sp) => (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                  {Array.from(new Set([...SPORT_PRESETS, ...(profile.customSports || [])])).map((sp) => (
                     <TouchableOpacity
                       key={sp}
                       style={{
@@ -292,6 +294,38 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                       </Text>
                     </TouchableOpacity>
                   ))}
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TextInput
+                    style={[styles.notesInput, { flex: 1, minHeight: 40, marginBottom: 0 }]}
+                    value={newSportName}
+                    onChangeText={setNewSportName}
+                    placeholder="¿No está en la lista? Crea uno (ej: Boxeo, Tenis...)"
+                    placeholderTextColor="#64748B"
+                  />
+                  <TouchableOpacity
+                    style={{
+                      backgroundColor: '#10B981',
+                      paddingHorizontal: 12,
+                      borderRadius: 10,
+                      justifyContent: 'center',
+                    }}
+                    onPress={async () => {
+                      const trimmed = newSportName.trim();
+                      if (!trimmed) return;
+                      const current = profile.customSports || [];
+                      if (!current.includes(trimmed)) {
+                        await updateProfile({ customSports: [...current, trimmed] });
+                      }
+                      setCustomTitle(trimmed);
+                      setNewSportName('');
+                    }}
+                  >
+                    <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12 }}>
+                      + Crear
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             )}

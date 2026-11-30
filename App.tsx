@@ -9,13 +9,14 @@ import { HistoryScreen } from './src/screens/HistoryScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { UserSelectionScreen } from './src/screens/UserSelectionScreen';
+import { HealthCheckScreen } from './src/screens/HealthCheckScreen';
 import { Workout } from './src/types/training';
 
 type Tab = 'today' | 'workout' | 'history' | 'stats' | 'settings';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<Tab>('today');
-  const { isLoaded, loadState, activeUserId } = useTrainingStore();
+  const { isLoaded, loadState, activeUserId, profile } = useTrainingStore();
 
   useEffect(() => {
     loadState();
@@ -36,6 +37,10 @@ export default function App() {
 
   if (!activeUserId) {
     return <UserSelectionScreen />;
+  }
+
+  if (!profile.healthCheckCompleted) {
+    return <HealthCheckScreen />;
   }
 
   return (

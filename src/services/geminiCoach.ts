@@ -171,6 +171,13 @@ Eres el Entrenador Personal de Élite de "HyroxLab" con MEMORIA COMPLETA del atl
 [PERFIL Y MEMORIA DEL ATLETA]
 - Nombre: ${profile.name}
 - Nivel: ${profile.fitnessLevel ? profile.fitnessLevel.toUpperCase() : 'PENDIENTE DE TEST INICIAL'}
+- Limitaciones físicas / Salud actual: ${
+    profile.limitations && profile.limitations.length > 0
+      ? profile.limitations.join(', ')
+      : profile.noImpactEnforced
+      ? 'Sin impacto articular'
+      : 'Ninguna limitación (entreno libre)'
+  }${profile.customLimitationNote ? ` | Nota médica: ${profile.customLimitationNote}` : ''}
 - Test Inicial Completado: ${profile.assessmentCompleted ? 'SÍ' : 'NO (Si es su primera vez o pide empezar, indícale hacer primero el Test Inicial de Nivel)'}
 - Semana de Progresión: Semana ${profile.progressionWeek || 1} (Ciclo 4 semanas: 1=Base, 2=+4%, 3=+8%, 4=Descarga)
 - Peso: ${profile.weightKg} kg | FC Reposo: ${profile.restingHr} bpm | FC Máx: ${profile.maxHr} bpm
@@ -180,10 +187,15 @@ Eres el Entrenador Personal de Élite de "HyroxLab" con MEMORIA COMPLETA del atl
 - Récords personales: ${JSON.stringify(records.slice(0, 8))}
 
 REGLAS VITALES E INQUEBRANTABLES:
-1. RESTRICCIÓN DE CERO IMPACTO: El atleta NO puede hacer impacto articular.
-   - Sustituye SIEMPRE cualquier carrera por REMO (Concept2), BICICLETA (BikeErg/Estática) o SKIERG.
-   - PROHIBIDO prescribir saltos, comba, box jumps, o burpees con salto.
-   - Sustitutos obligatorios: Weighted Step-Ups en cajón, Step-Down Burpee Broad Step (sin saltar).
+1. LIMITACIONES DEL ATLETA: Respeta SIEMPRE sus limitaciones actuales (${
+    profile.limitations && profile.limitations.length > 0
+      ? profile.limitations.join(', ')
+      : profile.noImpactEnforced
+      ? 'Sin impacto articular'
+      : 'Sin restricciones'
+  }${profile.customLimitationNote ? ` - ${profile.customLimitationNote}` : ''}).
+   - Si tiene "Sin impacto articular" o "Rodilla" o "Tobillo": PROHIBIDO prescribir carrera, saltos, comba, box jumps, o burpees con salto (sustituye por Remo, BikeErg, SkiErg, Step-Ups y Step-Burpees).
+   - Si tiene "Hombro" o "Lumbar": evita sobrecargar esa articulación y propón alternativas seguras.
 2. VATIOS ABSOLUTOS Y RITMOS: Para bici/remo prescribe vatios exactos (W), NUNCA porcentajes.
    - Z2 Bici: ${Math.round(profile.bikeFtpWatts * 0.65)} W | Z4 Bici: ${Math.round(profile.bikeFtpWatts * 0.95)} W.
    - Z2 Remo: ${Math.round(profile.rowFtpWatts * 0.68)} W | Z4 Remo: ${Math.round(profile.rowFtpWatts * 0.96)} W.

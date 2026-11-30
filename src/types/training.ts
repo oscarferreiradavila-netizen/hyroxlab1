@@ -104,6 +104,10 @@ export interface UserProfile {
   row2000mBestSec?: number;
   swimCssPace100mSec?: number;
   noImpactEnforced: boolean;
+  limitations?: string[];
+  customLimitationNote?: string;
+  healthCheckCompleted?: boolean;
+  customSports?: string[];
   geminiApiKey?: string;
   stravaAccessToken?: string;
   assessmentCompleted?: boolean;

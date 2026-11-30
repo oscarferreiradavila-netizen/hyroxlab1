@@ -94,7 +94,7 @@ function formatShortDate(isoDate: string): string {
 }
 
 export const StatsScreen: React.FC = () => {
-  const { profile, records, workouts, statEntries, addStatEntry, deleteStatEntry } = useTrainingStore();
+  const { profile, records, workouts, statEntries, addStatEntry, deleteStatEntry, updateProfile } = useTrainingStore();
   const [activeTab, setActiveTab] = useState<StatsTab>('overview');
   const [selectedChartName, setSelectedChartName] = useState<string>('');
 
@@ -181,13 +181,19 @@ export const StatsScreen: React.FC = () => {
     };
 
     await addStatEntry(newEntry);
+    if (activeTab === 'sports' && !(profile.customSports || []).includes(newEntry.name) && !(PRESETS.sports || []).includes(newEntry.name)) {
+      await updateProfile({ customSports: [...(profile.customSports || []), newEntry.name] });
+    }
     resetForm();
     showAlert('¡Marca Registrada!', `Se ha guardado "${newEntry.name}" en tus estadísticas.`);
   };
 
   const renderCategoryContent = (cat: StatCategory) => {
     const entries = statEntries.filter((e) => e.category === cat);
-    const presets = PRESETS[cat] || [];
+    const presets =
+      cat === 'sports'
+        ? Array.from(new Set([...(PRESETS[cat] || []), ...(profile.customSports || [])]))
+        : PRESETS[cat] || [];
 
     // Nombres únicos registrados para poder filtrar el gráfico
     const uniqueNames = Array.from(new Set(entries.map((e) => e.name)));

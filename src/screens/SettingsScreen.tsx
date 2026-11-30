@@ -287,6 +287,25 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
+        {/* SALUD Y LIMITACIONES FÍSICAS */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Heart size={18} color="#F59E0B" />
+            <Text style={styles.cardTitle}>Salud y Limitaciones Físicas</Text>
+          </View>
+          <Text style={styles.hint}>
+            {profile.limitations && profile.limitations.length > 0
+              ? `Activas: ${profile.limitations.join(', ')}${profile.customLimitationNote ? ` (${profile.customLimitationNote})` : ''}`
+              : 'Sin limitaciones activas (entreno 100% libre).'}
+          </Text>
+          <TouchableOpacity
+            style={[styles.syncButton, { alignSelf: 'flex-start', marginTop: 10 }]}
+            onPress={() => updateProfile({ healthCheckCompleted: false })}
+          >
+            <Text style={styles.syncButtonText}>Modificar Limitaciones de Salud</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* BOTÓN GUARDAR PERFIL */}
         <TouchableOpacity style={styles.saveProfileButton} onPress={handleSaveProfile}>
           <ShieldCheck size={20} color="#0F172A" />
