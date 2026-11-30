@@ -44,6 +44,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
   const [showQuickKeyInput, setShowQuickKeyInput] = useState(false);
   const [quickKeyText, setQuickKeyText] = useState(profile.geminiApiKey || '');
   const [isTestingKey, setIsTestingKey] = useState(false);
+  const [isGeneratingAiBoard, setIsGeneratingAiBoard] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
 
   const handleSaveQuickKey = async () => {
@@ -95,31 +96,58 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
     setCoachNote(`Entreno personalizado para ${next.length > 1 ? 'combinar disciplinas' : 'tu sesión'} en Semana ${profile.progressionWeek || 1}.`);
   };
 
+  const generateWithAiIfConnected = async (
+    mods: TrainingModality[],
+    mins: number,
+    isVariation = false
+  ) => {
+    // Primero ponemos una base rápida y si hay clave IA la mejoramos en vivo con la IA
+    const localWorkout = generateCombinedWorkout(mods, mins, 'normal', profile, workouts, statEntries);
+    setProposedWorkout(localWorkout);
+
+    if (!profile.geminiApiKey || profile.geminiApiKey.trim() === '') {
+      setCoachNote(
+        isVariation
+          ? `Nueva variación generada. Mantén la técnica limpia y cero impacto.`
+          : `Semana ${profile.progressionWeek || 1} (${(profile.fitnessLevel || 'intermedio').toUpperCase()}). Sesión adaptada a tus marcas.`
+      );
+      return;
+    }
+
+    setIsGeneratingAiBoard(true);
+    setCoachNote('🧠 Tu Entrenador IA está diseñando una sesión única para ti en la pizarra...');
+
+    const modNames = mods
+      .map((m) => MODALITY_OPTIONS.find((o) => o.key === m)?.label || m)
+      .join(' + ');
+
+    const prompt = isVariation
+      ? `Créame un entrenamiento VARIADO y DISTINTO al anterior ("${proposedWorkout?.title || ''}") combinando: ${modNames} para exactamente ${mins} minutos. Incluye el bloque JSON completo al final para ponerlo en mi pizarra.`
+      : `Créame un entrenamiento personalizado como mi entrenador personal combinando: ${modNames} para exactamente ${mins} minutos, teniendo en cuenta mi historial y marcas. Incluye el bloque JSON completo al final para ponerlo en mi pizarra.`;
+
+    try {
+      const response = await askGeminiCoach(prompt, profile, workouts, chatHistory, statEntries, records);
+      if (response.workout) {
+        setProposedWorkout(response.workout);
+      }
+      setCoachNote(response.text);
+    } catch {
+      setCoachNote(`Sesión de ${modNames} (${mins} min) preparada para hoy.`);
+    } finally {
+      setIsGeneratingAiBoard(false);
+    }
+  };
+
   const handleQuickDuration = (min: number) => {
     setSelectedDuration(min);
     setCustomDurationText(min.toString());
-    const quickWorkout = generateCombinedWorkout(selectedModalities, min, 'normal', profile, workouts, statEntries);
-    setProposedWorkout(quickWorkout);
+    generateWithAiIfConnected(selectedModalities, min, false);
   };
 
   const handleRegenerateWhiteboard = () => {
     const nextSeed = variantCounter + 1;
     setVariantCounter(nextSeed);
-    const fakeHistoryShift = Array.from({ length: nextSeed }, (_, i) => ({
-      ...workouts[0],
-      id: 'shift_' + i,
-      modality: selectedModalities[0],
-    }));
-    const varied = generateCombinedWorkout(
-      selectedModalities,
-      selectedDuration,
-      'normal',
-      profile,
-      [...fakeHistoryShift, ...workouts],
-      statEntries
-    );
-    setProposedWorkout(varied);
-    setCoachNote(`Nueva variación generada (Opción ${(nextSeed % 3) + 1}). Mantén la técnica limpia y cero impacto.`);
+    generateWithAiIfConnected(selectedModalities, selectedDuration, true);
   };
 
   const handleSendMessage = async () => {
@@ -325,6 +353,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
             workout={proposedWorkout}
             athleteName={profile.name}
             coachNote={coachNote}
+            isGenerating={isGeneratingAiBoard}
             onStartWorkout={handleAcceptWorkout}
             onRegenerate={handleRegenerateWhiteboard}
           />

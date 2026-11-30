@@ -8,6 +8,7 @@ interface WorkoutWhiteboardProps {
   workout: Workout;
   athleteName: string;
   coachNote?: string;
+  isGenerating?: boolean;
   onStartWorkout: (workout: Workout) => void;
   onRegenerate?: () => void;
 }
@@ -18,6 +19,7 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
   workout,
   athleteName,
   coachNote,
+  isGenerating = false,
   onStartWorkout,
   onRegenerate,
 }) => {
@@ -142,9 +144,15 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
       {/* BOTONES DE ACCIÓN DE LA PIZARRA */}
       <View style={styles.actionsRow}>
         {onRegenerate && (
-          <TouchableOpacity style={styles.regenButton} onPress={onRegenerate}>
+          <TouchableOpacity
+            style={[styles.regenButton, isGenerating && { opacity: 0.6 }]}
+            onPress={onRegenerate}
+            disabled={isGenerating}
+          >
             <RefreshCw size={16} color="#CBD5E1" />
-            <Text style={styles.regenText}>OTRA VARIACIÓN</Text>
+            <Text style={styles.regenText}>
+              {isGenerating ? 'GENERANDO IA...' : 'OTRA VARIACIÓN'}
+            </Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity style={styles.startButton} onPress={() => onStartWorkout(workout)}>
