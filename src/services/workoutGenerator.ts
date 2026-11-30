@@ -423,6 +423,7 @@ const MODALITY_LABELS: Record<TrainingModality, string> = {
   hyrox_adapted: 'Hyrox',
   swimming: 'Nadar',
   strength: 'Pesas',
+  other_sport: 'Deporte',
 };
 
 /**

@@ -560,7 +560,8 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
 
         const exLower = s.exerciseName.toLowerCase();
         let cat: StatEntry['category'] = 'strength';
-        if (exLower.includes('remo') || exLower.includes('row') || exLower.includes('ski')) cat = 'rowing';
+        if (completedWorkout.modality === 'other_sport') cat = 'sports';
+        else if (exLower.includes('remo') || exLower.includes('row') || exLower.includes('ski')) cat = 'rowing';
         else if (exLower.includes('bici') || exLower.includes('bike')) cat = 'bike';
         else if (exLower.includes('nad') || exLower.includes('crol') || exLower.includes('piscina')) cat = 'swimming';
         else if (completedWorkout.modality === 'hyrox_adapted' && (exLower.includes('sled') || exLower.includes('farmers') || exLower.includes('wall') || exLower.includes('lunges'))) cat = 'hyrox';

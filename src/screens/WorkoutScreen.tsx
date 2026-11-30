@@ -23,7 +23,10 @@ const CUSTOM_MODALITIES: { key: TrainingModality; label: string }[] = [
   { key: 'bike_erg', label: 'Bici' },
   { key: 'swimming', label: 'Nadar' },
   { key: 'hyrox_adapted', label: 'Hyrox' },
+  { key: 'other_sport', label: '🏄 Surf / Otros Deportes' },
 ];
+
+const SPORT_PRESETS = ['Surf', 'Windsurf', 'Kitesurf', 'Pádel', 'Escalada', 'Senderismo', 'Paddle Surf'];
 
 const QUICK_FEELINGS = [
   '💪 Me sentí fuerte',
@@ -260,6 +263,38 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                 </TouchableOpacity>
               ))}
             </View>
+
+            {customModality === 'other_sport' && (
+              <View style={{ marginBottom: 14 }}>
+                <Text style={styles.notesLabel}>SELECCIÓN RÁPIDA DE DEPORTE:</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {SPORT_PRESETS.map((sp) => (
+                    <TouchableOpacity
+                      key={sp}
+                      style={{
+                        backgroundColor: customTitle === sp ? '#38BDF8' : '#0F172A',
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: customTitle === sp ? '#38BDF8' : '#334155',
+                      }}
+                      onPress={() => setCustomTitle(sp)}
+                    >
+                      <Text
+                        style={{
+                          color: customTitle === sp ? '#0F172A' : '#CBD5E1',
+                          fontWeight: '800',
+                          fontSize: 12,
+                        }}
+                      >
+                        {sp}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
 
             <View style={styles.blockContainer}>
               <Text style={[styles.blockTitle, { marginBottom: 10 }]}>Añadir Ejercicios</Text>

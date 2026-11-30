@@ -4,7 +4,8 @@ export type TrainingModality =
   | 'strength'
   | 'bike_erg'
   | 'rowing'
-  | 'swimming';
+  | 'swimming'
+  | 'other_sport';
 
 export type BlockType = 'warmup' | 'main' | 'intervals' | 'amrap' | 'emom' | 'for_time' | 'cooldown';
 
@@ -128,7 +129,7 @@ export interface ChatMessage {
   suggestedWorkout?: Workout;
 }
 
-export type StatCategory = 'strength' | 'crossfit' | 'rowing' | 'bike' | 'swimming' | 'hyrox';
+export type StatCategory = 'strength' | 'crossfit' | 'rowing' | 'bike' | 'swimming' | 'hyrox' | 'sports';
 
 export interface StatEntry {
   id: string;

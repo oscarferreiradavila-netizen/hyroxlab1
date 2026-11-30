@@ -24,6 +24,7 @@ const TABS: { key: StatsTab; label: string; emoji: string }[] = [
   { key: 'bike', label: 'Bici', emoji: '🚴' },
   { key: 'swimming', label: 'Nadar', emoji: '🏊' },
   { key: 'hyrox', label: 'Hyrox', emoji: '⚡' },
+  { key: 'sports', label: 'Deportes', emoji: '🏄' },
 ];
 
 const PRESETS: Record<StatCategory, string[]> = {
@@ -61,6 +62,15 @@ const PRESETS: Record<StatCategory, string[]> = {
     'Farmers Carry 200m',
     'Sandbag Lunges 100m',
     'Wall Balls 100',
+  ],
+  sports: [
+    'Surf',
+    'Windsurf',
+    'Kitesurf',
+    'Pádel',
+    'Escalada',
+    'Senderismo',
+    'Paddle Surf (SUP)',
   ],
 };
 
@@ -355,6 +365,7 @@ export const StatsScreen: React.FC = () => {
             {cat === 'bike' && 'REGISTRAR TIEMPO Y DISTANCIA EN BICI'}
             {cat === 'swimming' && 'REGISTRAR TIEMPO Y DISTANCIA EN PISCINA'}
             {cat === 'hyrox' && 'REGISTRAR ESTACIÓN HYROX'}
+            {cat === 'sports' && 'REGISTRAR SESIÓN DE DEPORTE (SURF, WINDSURF...)'}
           </Text>
 
           <Text style={styles.presetsLabel}>Selección rápida (toca para rellenar):</Text>
@@ -427,7 +438,7 @@ export const StatsScreen: React.FC = () => {
               </View>
             )}
 
-            {(cat === 'rowing' || cat === 'bike' || cat === 'swimming' || cat === 'hyrox') && (
+            {(cat === 'rowing' || cat === 'bike' || cat === 'swimming' || cat === 'hyrox' || cat === 'sports') && (
               <View style={styles.fieldBox}>
                 <Text style={styles.inputLabel}>DISTANCIA (M)</Text>
                 <TextInput
