@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { Sparkles, Send, Play, Dumbbell, Zap, CheckCircle2, Clock, ShieldAlert } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
-import { askGeminiCoach } from '../services/geminiCoach';
+import { askGeminiCoach, testGeminiConnection } from '../services/geminiCoach';
+import { showAlert } from '../utils/alert';
 import { generateCombinedWorkout, generateInitialAssessmentWorkout } from '../services/workoutGenerator';
 import { Workout, TrainingModality } from '../types/training';
 import { WorkoutWhiteboard } from '../components/WorkoutWhiteboard';
@@ -40,6 +41,24 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
   const [proposedWorkout, setProposedWorkout] = useState<Workout | null>(null);
   const [coachNote, setCoachNote] = useState<string>('');
   const [variantCounter, setVariantCounter] = useState<number>(0);
+  const [showQuickKeyInput, setShowQuickKeyInput] = useState(false);
+  const [quickKeyText, setQuickKeyText] = useState(profile.geminiApiKey || '');
+  const [isTestingKey, setIsTestingKey] = useState(false);
+  const scrollViewRef = useRef<ScrollView>(null);
+
+  const handleSaveQuickKey = async () => {
+    const clean = quickKeyText.trim();
+    setIsTestingKey(true);
+    await updateProfile({ geminiApiKey: clean });
+    const res = await testGeminiConnection(clean);
+    setIsTestingKey(false);
+    if (res.ok) {
+      setShowQuickKeyInput(false);
+      showAlert('✅ Entrenador IA Enlazado', res.message);
+    } else {
+      showAlert('❌ No se pudo enlazar', res.message);
+    }
+  };
 
   useEffect(() => {
     if (!proposedWorkout) {
@@ -118,6 +137,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
     });
 
     setIsLoading(true);
+    setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
 
     try {
       const response = await askGeminiCoach(userText, profile, workouts, chatHistory, statEntries, records);
@@ -134,6 +154,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
         setProposedWorkout(response.workout);
         setCoachNote(response.text);
       }
+      setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 150);
     } catch (e: any) {
       console.warn('Error in coach communication:', e);
       await addChatMessage({
@@ -157,7 +178,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView ref={scrollViewRef} contentContainerStyle={styles.scrollContent}>
         {/* Cabecera */}
         <View style={styles.header}>
           <View>
@@ -311,12 +332,81 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
 
         {/* Chat con el Entrenador IA */}
         <View style={styles.chatSection}>
-          <View style={styles.chatHeader}>
-            <Sparkles size={18} color="#10B981" />
-            <Text style={styles.chatHeaderTitle}>
-              Coach IA {profile.geminiApiKey ? '(Conectado)' : '(Modo Local)'}
-            </Text>
+          <View style={[styles.chatHeader, { justifyContent: 'space-between' }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Sparkles size={18} color="#10B981" />
+              <Text style={styles.chatHeaderTitle}>
+                {profile.geminiApiKey ? '🟢 Entrenador IA Activo' : '🟡 Entrenador Local'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#1E293B',
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: profile.geminiApiKey ? '#10B981' : '#F59E0B',
+              }}
+              onPress={() => {
+                setQuickKeyText(profile.geminiApiKey || '');
+                setShowQuickKeyInput((v) => !v);
+              }}
+            >
+              <Text style={{ color: profile.geminiApiKey ? '#10B981' : '#F59E0B', fontSize: 11, fontWeight: '800' }}>
+                {profile.geminiApiKey ? '🔑 Cambiar Clave' : '🔑 Enlazar IA'}
+              </Text>
+            </TouchableOpacity>
           </View>
+
+          {showQuickKeyInput && (
+            <View
+              style={{
+                backgroundColor: '#1E293B',
+                padding: 12,
+                borderRadius: 12,
+                marginBottom: 12,
+                borderWidth: 1,
+                borderColor: '#38BDF8',
+                gap: 8,
+              }}
+            >
+              <Text style={{ color: '#E2E8F0', fontSize: 12, fontWeight: '700' }}>
+                Pega tu clave de Groq (gsk_...) o Gemini (AIza...):
+              </Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#0F172A',
+                  color: '#F8FAFC',
+                  padding: 10,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: '#334155',
+                  fontSize: 13,
+                }}
+                value={quickKeyText}
+                onChangeText={setQuickKeyText}
+                placeholder="gsk_... o AIza..."
+                placeholderTextColor="#64748B"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <TouchableOpacity
+                style={{
+                  backgroundColor: '#10B981',
+                  paddingVertical: 10,
+                  borderRadius: 8,
+                  alignItems: 'center',
+                }}
+                onPress={handleSaveQuickKey}
+                disabled={isTestingKey}
+              >
+                <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 13 }}>
+                  {isTestingKey ? 'ENLAZANDO...' : 'ENLAZAR Y PROBAR IA'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           <View style={styles.messagesList}>
             {chatHistory.slice(-4).map((msg) => {
@@ -352,6 +442,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
           value={inputText}
           onChangeText={setInputText}
           onSubmitEditing={handleSendMessage}
+          returnKeyType="send"
         />
         <TouchableOpacity
           style={[styles.sendButton, !inputText.trim() && styles.sendButtonDisabled]}
