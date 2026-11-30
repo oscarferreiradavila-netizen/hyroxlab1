@@ -82,6 +82,7 @@ export interface Workout {
   
   // Métricas fisiológicas
   heartRate?: HeartRateMetrics;
+  calories?: number;
   
   // Origen
   generatedByAi?: boolean;

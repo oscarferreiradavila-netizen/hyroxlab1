@@ -22,7 +22,16 @@ interface TrainingState {
   setActiveWorkout: (workout: Workout | null) => Promise<void>;
   updateActiveSet: (blockIndex: number, setIndex: number, updates: Partial<WorkoutSet>) => void;
   toggleSetCompleted: (blockIndex: number, setIndex: number) => void;
-  finishActiveWorkout: (feedback?: { postRpe?: number; notes?: string; durationMin?: number; actualDurationSec?: number; coachFeedback?: string }) => Promise<Workout | null>;
+  finishActiveWorkout: (feedback?: {
+    postRpe?: number;
+    notes?: string;
+    durationMin?: number;
+    actualDurationSec?: number;
+    coachFeedback?: string;
+    avgHr?: number;
+    maxHr?: number;
+    calories?: number;
+  }) => Promise<Workout | null>;
   addWorkout: (workout: Workout) => Promise<void>;
   addChatMessage: (msg: ChatMessage) => Promise<void>;
   addStatEntry: (entry: StatEntry) => Promise<void>;
@@ -462,6 +471,11 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       postRpe: feedback?.postRpe ?? 7,
       athleteNotes: feedback?.notes,
       coachFeedback: feedback?.coachFeedback,
+      calories: feedback?.calories,
+      heartRate:
+        feedback?.avgHr || feedback?.maxHr
+          ? { ...active.heartRate, avgHr: feedback.avgHr, maxHr: feedback.maxHr }
+          : active.heartRate,
     };
 
     // Detección automática de nuevos PRs
@@ -527,6 +541,46 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const updatedWorkouts = [completedWorkout, ...get().workouts];
     const currentProfile = get().profile;
     const keys = getStorageKeys(get().activeUserId);
+
+    // Sincronizar automáticamente las marcas completadas hacia Estadísticas (gráficos de mejora)
+    const newStatEntries: StatEntry[] = [...get().statEntries];
+    let statsChanged = false;
+    const todayIso = new Date().toISOString().split('T')[0];
+
+    for (const block of completedWorkout.blocks) {
+      for (const s of block.sets) {
+        if (!s.completed) continue;
+        const wKg = s.actualWeightKg ?? s.targetWeightKg;
+        const reps = s.actualReps ?? s.targetReps;
+        const dur = s.actualDurationSec ?? s.targetDurationSec;
+        const dist = s.actualDistanceM ?? s.targetDistanceM;
+        const watts = s.actualWattsAvg ?? s.targetWatts;
+
+        if (!wKg && !dur && !watts) continue;
+
+        const exLower = s.exerciseName.toLowerCase();
+        let cat: StatEntry['category'] = 'strength';
+        if (exLower.includes('remo') || exLower.includes('row') || exLower.includes('ski')) cat = 'rowing';
+        else if (exLower.includes('bici') || exLower.includes('bike')) cat = 'bike';
+        else if (exLower.includes('nad') || exLower.includes('crol') || exLower.includes('piscina')) cat = 'swimming';
+        else if (completedWorkout.modality === 'hyrox_adapted' && (exLower.includes('sled') || exLower.includes('farmers') || exLower.includes('wall') || exLower.includes('lunges'))) cat = 'hyrox';
+        else if (completedWorkout.modality === 'crossfit_no_impact') cat = 'crossfit';
+        else if (completedWorkout.modality === 'strength') cat = 'strength';
+
+        newStatEntries.unshift({
+          id: 'st_auto_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          category: cat,
+          name: s.exerciseName,
+          weightKg: wKg,
+          reps,
+          distanceM: dist,
+          durationSec: dur,
+          watts,
+          date: todayIso,
+        });
+        statsChanged = true;
+      }
+    }
 
     // Análisis de Test Inicial o Progresión Semanal Automática
     let updatedProfile = { ...currentProfile };
@@ -612,6 +666,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       records: currentRecords,
       profile: updatedProfile,
       chatHistory: updatedChat,
+      statEntries: newStatEntries,
     });
 
     await Promise.all([
@@ -620,6 +675,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       newRecordsFound ? AsyncStorage.setItem(keys.RECORDS, JSON.stringify(currentRecords)) : Promise.resolve(),
       profileChanged ? AsyncStorage.setItem(keys.PROFILE, JSON.stringify(updatedProfile)) : Promise.resolve(),
       chatChanged ? AsyncStorage.setItem(keys.CHAT, JSON.stringify(updatedChat)) : Promise.resolve(),
+      statsChanged ? AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(newStatEntries)) : Promise.resolve(),
     ]);
 
     return completedWorkout;

@@ -14,6 +14,16 @@ import { useTrainingStore } from '../store/useTrainingStore';
 import { showAlert } from '../utils/alert';
 import { wattsToBikeKmh, wattsToRow500mSec, formatPace500m, pace500mToWatts } from '../utils/ergMath';
 import { analyzePostWorkoutImpressions } from '../services/geminiCoach';
+import { TrainingModality, Workout, WorkoutSet } from '../types/training';
+
+const CUSTOM_MODALITIES: { key: TrainingModality; label: string }[] = [
+  { key: 'strength', label: 'Pesas' },
+  { key: 'crossfit_no_impact', label: 'CrossFit' },
+  { key: 'rowing', label: 'Remo' },
+  { key: 'bike_erg', label: 'Bici' },
+  { key: 'swimming', label: 'Nadar' },
+  { key: 'hyrox_adapted', label: 'Hyrox' },
+];
 
 const QUICK_FEELINGS = [
   '💪 Me sentí fuerte',
@@ -30,11 +40,21 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const {
     profile,
     activeWorkout,
+    setActiveWorkout,
     updateActiveSet,
     toggleSetCompleted,
     finishActiveWorkout,
     clearActiveWorkout,
   } = useTrainingStore();
+
+  // Constructor de entreno propio (cuando no hay sesión generada)
+  const [showCustomBuilder, setShowCustomBuilder] = useState(false);
+  const [customTitle, setCustomTitle] = useState('Mi Entrenamiento');
+  const [customModality, setCustomModality] = useState<TrainingModality>('strength');
+  const [customExerciseName, setCustomExerciseName] = useState('');
+  const [customWeight, setCustomWeight] = useState('');
+  const [customReps, setCustomReps] = useState('');
+  const [customSetsList, setCustomSetsList] = useState<WorkoutSet[]>([]);
 
   // Temporizador Gym
   const [seconds, setSeconds] = useState(0);
@@ -45,6 +65,9 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [rpe, setRpe] = useState<number>(7);
   const [notes, setNotes] = useState('');
   const [manualDurationMin, setManualDurationMin] = useState<string>('');
+  const [avgHrInput, setAvgHrInput] = useState('');
+  const [maxHrInput, setMaxHrInput] = useState('');
+  const [caloriesInput, setCaloriesInput] = useState('');
   const [isAnalyzingFinish, setIsAnalyzingFinish] = useState(false);
 
   useEffect(() => {
@@ -105,12 +128,19 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
 
     const coachReply = await analyzePostWorkoutImpressions(previewWorkout, profile);
 
+    const parsedAvgHr = avgHrInput ? parseInt(avgHrInput, 10) : undefined;
+    const parsedMaxHr = maxHrInput ? parseInt(maxHrInput, 10) : undefined;
+    const parsedCals = caloriesInput ? parseInt(caloriesInput, 10) : undefined;
+
     await finishActiveWorkout({
       postRpe: rpe,
       notes: notes.trim(),
       durationMin: parsedMin,
       actualDurationSec: totalSec,
       coachFeedback: coachReply,
+      avgHr: parsedAvgHr,
+      maxHr: parsedMaxHr,
+      calories: parsedCals,
     });
 
     setIsAnalyzingFinish(false);
@@ -118,17 +148,194 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     setIsActive(false);
     setSeconds(0);
     setNotes('');
+    setAvgHrInput('');
+    setMaxHrInput('');
+    setCaloriesInput('');
     showAlert('💬 Respuesta de tu Coach', coachReply);
     onBackToToday();
   };
 
+  const handleAddCustomExercise = () => {
+    if (!customExerciseName.trim()) return;
+    const w = customWeight ? parseFloat(customWeight.replace(',', '.')) : undefined;
+    const r = customReps ? parseInt(customReps, 10) : undefined;
+    const newSet: WorkoutSet = {
+      id: 'cs_' + Date.now() + '_' + customSetsList.length,
+      exerciseName: customExerciseName.trim(),
+      targetWeightKg: w,
+      actualWeightKg: w,
+      targetReps: r,
+      actualReps: r,
+      completed: false,
+    };
+    setCustomSetsList([...customSetsList, newSet]);
+    setCustomExerciseName('');
+    setCustomWeight('');
+    setCustomReps('');
+  };
+
+  const handleStartCustomWorkout = async () => {
+    const setsToUse =
+      customSetsList.length > 0
+        ? customSetsList
+        : [
+            {
+              id: 'cs_default',
+              exerciseName: customTitle.trim() || 'Entrenamiento Libre',
+              completed: false,
+            },
+          ];
+
+    const customWorkout: Workout = {
+      id: 'custom_' + Date.now(),
+      title: customTitle.trim() || 'Entrenamiento Propio',
+      modality: customModality,
+      status: 'in_progress',
+      scheduledDate: new Date().toISOString().split('T')[0],
+      durationMin: 45,
+      blocks: [
+        {
+          id: 'b_custom_1',
+          blockType: 'main',
+          title: 'Mis Ejercicios',
+          sets: setsToUse,
+        },
+      ],
+    };
+    await setActiveWorkout(customWorkout);
+    setShowCustomBuilder(false);
+    setCustomSetsList([]);
+  };
+
   if (!activeWorkout) {
+    if (showCustomBuilder) {
+      return (
+        <View style={styles.container}>
+          <View style={styles.timerHud}>
+            <View style={styles.timerHudTop}>
+              <Text style={styles.workoutHeaderTitle}>CREAR MI ENTRENAMIENTO</Text>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => setShowCustomBuilder(false)}
+              >
+                <Text style={styles.cancelButtonText}>Volver</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.exerciseScroll}>
+            <Text style={styles.notesLabel}>TÍTULO DE LA SESIÓN:</Text>
+            <TextInput
+              style={[styles.notesInput, { minHeight: 44, marginBottom: 12 }]}
+              value={customTitle}
+              onChangeText={setCustomTitle}
+              placeholder="Ej: Pierna + Remo, Clase CrossFit..."
+              placeholderTextColor="#64748B"
+            />
+
+            <Text style={styles.notesLabel}>DISCIPLINA:</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+              {CUSTOM_MODALITIES.map((m) => (
+                <TouchableOpacity
+                  key={m.key}
+                  style={{
+                    backgroundColor: customModality === m.key ? '#F59E0B' : '#1E293B',
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: customModality === m.key ? '#F59E0B' : '#334155',
+                  }}
+                  onPress={() => setCustomModality(m.key)}
+                >
+                  <Text
+                    style={{
+                      color: customModality === m.key ? '#0F172A' : '#CBD5E1',
+                      fontWeight: '800',
+                      fontSize: 12,
+                    }}
+                  >
+                    {m.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.blockContainer}>
+              <Text style={[styles.blockTitle, { marginBottom: 10 }]}>Añadir Ejercicios</Text>
+              <TextInput
+                style={[styles.notesInput, { minHeight: 42, marginBottom: 8 }]}
+                value={customExerciseName}
+                onChangeText={setCustomExerciseName}
+                placeholder="Nombre (ej: Sentadilla, Remo 2000m, Bici...)"
+                placeholderTextColor="#64748B"
+              />
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                <TextInput
+                  style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                  value={customWeight}
+                  onChangeText={setCustomWeight}
+                  keyboardType="numeric"
+                  placeholder="Peso (kg)"
+                  placeholderTextColor="#64748B"
+                />
+                <TextInput
+                  style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                  value={customReps}
+                  onChangeText={setCustomReps}
+                  keyboardType="numeric"
+                  placeholder="Reps"
+                  placeholderTextColor="#64748B"
+                />
+              </View>
+              <TouchableOpacity
+                style={[styles.goBackButton, { backgroundColor: '#38BDF8', justifyContent: 'center' }]}
+                onPress={handleAddCustomExercise}
+              >
+                <Plus size={18} color="#0F172A" />
+                <Text style={styles.goBackButtonText}>AÑADIR EJERCICIO</Text>
+              </TouchableOpacity>
+            </View>
+
+            {customSetsList.length > 0 && (
+              <View style={styles.blockContainer}>
+                <Text style={[styles.blockTitle, { marginBottom: 8 }]}>
+                  Lista ({customSetsList.length})
+                </Text>
+                {customSetsList.map((cs, i) => (
+                  <Text key={cs.id} style={{ color: '#E2E8F0', fontSize: 14, marginBottom: 4 }}>
+                    • {cs.exerciseName}
+                    {cs.targetWeightKg ? ` — ${cs.targetWeightKg} kg` : ''}
+                    {cs.targetReps ? ` × ${cs.targetReps} reps` : ''}
+                  </Text>
+                ))}
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[styles.modalSaveButton, { marginTop: 8 }]}
+              onPress={handleStartCustomWorkout}
+            >
+              <Text style={styles.modalSaveText}>EMPEZAR Y REGISTRAR MI ENTRENO</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      );
+    }
+
     return (
       <View style={styles.emptyContainer}>
         <Text style={styles.emptyTitle}>NO HAY SESIÓN ACTIVA</Text>
         <Text style={styles.emptySubtitle}>
-          Selecciona o genera un entrenamiento desde la pestaña "Hoy" para entrar en el Modo Gym.
+          Puedes iniciar un entreno generado desde "Hoy" o registrar tu propio entrenamiento aquí para que cuente en tus estadísticas y para el Coach.
         </Text>
+        <TouchableOpacity
+          style={[styles.goBackButton, { backgroundColor: '#10B981', marginBottom: 12 }]}
+          onPress={() => setShowCustomBuilder(true)}
+        >
+          <Plus size={20} color="#0F172A" />
+          <Text style={styles.goBackButtonText}>CREAR MI PROPIO ENTRENO</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.goBackButton} onPress={onBackToToday}>
           <ArrowLeft size={20} color="#0F172A" />
           <Text style={styles.goBackButtonText}>IR A LA PANTALLA HOY</Text>
@@ -501,6 +708,37 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                 placeholder="45"
                 placeholderTextColor="#64748B"
                 maxLength={3}
+              />
+            </View>
+
+            <Text style={styles.notesLabel}>Datos del Reloj / Strava (opcional):</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              <TextInput
+                style={[styles.durationModalInput, { flex: 1, fontSize: 13 }]}
+                value={avgHrInput}
+                onChangeText={setAvgHrInput}
+                keyboardType="numeric"
+                placeholder="FC media"
+                placeholderTextColor="#64748B"
+                maxLength={3}
+              />
+              <TextInput
+                style={[styles.durationModalInput, { flex: 1, fontSize: 13 }]}
+                value={maxHrInput}
+                onChangeText={setMaxHrInput}
+                keyboardType="numeric"
+                placeholder="FC pico"
+                placeholderTextColor="#64748B"
+                maxLength={3}
+              />
+              <TextInput
+                style={[styles.durationModalInput, { flex: 1, fontSize: 13 }]}
+                value={caloriesInput}
+                onChangeText={setCaloriesInput}
+                keyboardType="numeric"
+                placeholder="Kcal"
+                placeholderTextColor="#64748B"
+                maxLength={4}
               />
             </View>
 
