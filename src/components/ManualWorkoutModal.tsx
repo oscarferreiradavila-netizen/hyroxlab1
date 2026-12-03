@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { showAlert } from '../utils/alert';
 interface ManualWorkoutModalProps {
   visible: boolean;
   onClose: () => void;
+  workoutToEdit?: Workout | null;
 }
 
 const MODALITIES: { key: TrainingModality; label: string }[] = [
@@ -37,8 +38,12 @@ function daysAgoIso(days: number): string {
   return d.toISOString().split('T')[0];
 }
 
-export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({ visible, onClose }) => {
-  const { profile, updateProfile, logManualWorkout } = useTrainingStore();
+export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
+  visible,
+  onClose,
+  workoutToEdit,
+}) => {
+  const { profile, updateProfile, logManualWorkout, updateWorkout } = useTrainingStore();
 
   const [dateStr, setDateStr] = useState(daysAgoIso(0));
   const [modality, setModality] = useState<TrainingModality>('other_sport');
@@ -59,6 +64,38 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({ visible,
   const [exReps, setExReps] = useState('');
   const [setsList, setSetsList] = useState<WorkoutSet[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (visible && workoutToEdit) {
+      setDateStr(workoutToEdit.scheduledDate || daysAgoIso(0));
+      setModality(workoutToEdit.modality || 'other_sport');
+      setTitle(workoutToEdit.title || '');
+      setDurationMin((workoutToEdit.durationMin || 45).toString());
+      const firstSet = workoutToEdit.blocks?.[0]?.sets?.[0];
+      setDistanceM(firstSet?.actualDistanceM ? firstSet.actualDistanceM.toString() : '');
+      setWatts(firstSet?.actualWattsAvg ? firstSet.actualWattsAvg.toString() : '');
+      setCalories(workoutToEdit.calories ? workoutToEdit.calories.toString() : '');
+      setAvgHr(workoutToEdit.heartRate?.avgHr ? workoutToEdit.heartRate.avgHr.toString() : '');
+      setMaxHr(workoutToEdit.heartRate?.maxHr ? workoutToEdit.heartRate.maxHr.toString() : '');
+      setRpe(workoutToEdit.postRpe || 7);
+      setNotes(workoutToEdit.athleteNotes || '');
+      const allSets = workoutToEdit.blocks.flatMap((b) => b.sets);
+      setSetsList(allSets);
+    } else if (visible && !workoutToEdit) {
+      setDateStr(daysAgoIso(0));
+      setModality('other_sport');
+      setTitle('');
+      setDurationMin('45');
+      setDistanceM('');
+      setWatts('');
+      setCalories('');
+      setAvgHr('');
+      setMaxHr('');
+      setRpe(7);
+      setNotes('');
+      setSetsList([]);
+    }
+  }, [visible, workoutToEdit]);
 
   const handleAddExercise = () => {
     if (!exName.trim()) return;
@@ -111,7 +148,8 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({ visible,
 
     setIsSaving(true);
     const workout: Workout = {
-      id: 'manual_' + Date.now(),
+      ...(workoutToEdit || {}),
+      id: workoutToEdit ? workoutToEdit.id : 'manual_' + Date.now(),
       title: finalTitle,
       modality,
       status: 'completed',
@@ -125,13 +163,21 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({ visible,
       heartRate: hrAvg || hrMax ? { avgHr: hrAvg, maxHr: hrMax } : undefined,
       blocks: [
         {
-          id: 'b_manual_1',
+          id: workoutToEdit?.blocks?.[0]?.id || 'b_manual_1',
           blockType: 'main',
           title: 'Sesión Manual / Datos Strava',
           sets: mainSets,
         },
       ],
     };
+
+    if (workoutToEdit) {
+      await updateWorkout(workout);
+      setIsSaving(false);
+      showAlert('✅ Cambios Guardados', `"${finalTitle}" (${cleanDate}) actualizado correctamente.`);
+      onClose();
+      return;
+    }
 
     const coachReply = await analyzePostWorkoutImpressions(workout, profile);
     workout.coachFeedback = coachReply;

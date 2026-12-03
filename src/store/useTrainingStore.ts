@@ -34,6 +34,8 @@ interface TrainingState {
   }) => Promise<Workout | null>;
   addWorkout: (workout: Workout) => Promise<void>;
   logManualWorkout: (workout: Workout) => Promise<void>;
+  updateWorkout: (workout: Workout) => Promise<void>;
+  deleteWorkout: (id: string) => Promise<void>;
   addChatMessage: (msg: ChatMessage) => Promise<void>;
   addStatEntry: (entry: StatEntry) => Promise<void>;
   deleteStatEntry: (id: string) => Promise<void>;
@@ -686,6 +688,22 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
   addWorkout: async (workout) => {
     const keys = getStorageKeys(get().activeUserId);
     const updated = [workout, ...get().workouts];
+    set({ workouts: updated });
+    await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updated));
+  },
+
+  updateWorkout: async (workout) => {
+    const keys = getStorageKeys(get().activeUserId);
+    const updated = get()
+      .workouts.map((w) => (w.id === workout.id ? workout : w))
+      .sort((a, b) => b.scheduledDate.localeCompare(a.scheduledDate));
+    set({ workouts: updated });
+    await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updated));
+  },
+
+  deleteWorkout: async (id) => {
+    const keys = getStorageKeys(get().activeUserId);
+    const updated = get().workouts.filter((w) => w.id !== id);
     set({ workouts: updated });
     await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updated));
   },

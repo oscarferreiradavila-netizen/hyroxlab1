@@ -1,13 +1,31 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { Calendar, Clock, Flame, Heart, Zap, Plus } from 'lucide-react-native';
+import { Calendar, Clock, Flame, Heart, Zap, Plus, Pencil, Trash2 } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { ManualWorkoutModal } from '../components/ManualWorkoutModal';
+import { Workout } from '../types/training';
+import { showAlert } from '../utils/alert';
 
 export const HistoryScreen: React.FC = () => {
-  const { workouts } = useTrainingStore();
+  const { workouts, deleteWorkout } = useTrainingStore();
   const [showManualModal, setShowManualModal] = useState(false);
+  const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
   const completedList = workouts.filter((w) => w.status === 'completed');
+
+  const handleConfirmDelete = (workout: Workout) => {
+    showAlert(
+      'Eliminar entrenamiento',
+      `¿Seguro que quieres borrar "${workout.title}"?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () => deleteWorkout(workout.id),
+        },
+      ]
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -28,7 +46,10 @@ export const HistoryScreen: React.FC = () => {
             borderRadius: 10,
             gap: 5,
           }}
-          onPress={() => setShowManualModal(true)}
+          onPress={() => {
+            setEditingWorkout(null);
+            setShowManualModal(true);
+          }}
         >
           <Plus size={16} color="#0F172A" />
           <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12 }}>
@@ -39,7 +60,11 @@ export const HistoryScreen: React.FC = () => {
 
       <ManualWorkoutModal
         visible={showManualModal}
-        onClose={() => setShowManualModal(false)}
+        workoutToEdit={editingWorkout}
+        onClose={() => {
+          setShowManualModal(false);
+          setEditingWorkout(null);
+        }}
       />
 
       <ScrollView contentContainerStyle={styles.scrollList}>
@@ -74,11 +99,28 @@ export const HistoryScreen: React.FC = () => {
               <View key={workout.id} style={styles.workoutCard}>
                 <View style={styles.cardTopRow}>
                   <Text style={styles.cardTitle}>{workout.title}</Text>
-                  {workout.postRpe && (
-                    <View style={styles.rpeBadge}>
-                      <Text style={styles.rpeBadgeText}>RPE {workout.postRpe}</Text>
-                    </View>
-                  )}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {workout.postRpe && (
+                      <View style={styles.rpeBadge}>
+                        <Text style={styles.rpeBadgeText}>RPE {workout.postRpe}</Text>
+                      </View>
+                    )}
+                    <TouchableOpacity
+                      onPress={() => {
+                        setEditingWorkout(workout);
+                        setShowManualModal(true);
+                      }}
+                      style={{ padding: 4 }}
+                    >
+                      <Pencil size={16} color="#38BDF8" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleConfirmDelete(workout)}
+                      style={{ padding: 4 }}
+                    >
+                      <Trash2 size={16} color="#EF4444" />
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
                 <View style={styles.metaRow}>
