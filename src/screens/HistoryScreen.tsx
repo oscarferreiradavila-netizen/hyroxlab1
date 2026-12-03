@@ -1,20 +1,46 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { Calendar, Clock, Flame, Heart, Zap, Award } from 'lucide-react-native';
+import { Calendar, Clock, Flame, Heart, Zap, Plus } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
+import { ManualWorkoutModal } from '../components/ManualWorkoutModal';
 
 export const HistoryScreen: React.FC = () => {
   const { workouts } = useTrainingStore();
+  const [showManualModal, setShowManualModal] = useState(false);
   const completedList = workouts.filter((w) => w.status === 'completed');
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>HISTORIAL DE SESIONES</Text>
-        <Text style={styles.headerSubtitle}>
-          {completedList.length} entrenamientos registrados sin impacto
-        </Text>
+      <View style={[styles.header, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>HISTORIAL DE SESIONES</Text>
+          <Text style={styles.headerSubtitle}>
+            {completedList.length} entrenamientos registrados
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={{
+            backgroundColor: '#10B981',
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 10,
+            gap: 5,
+          }}
+          onPress={() => setShowManualModal(true)}
+        >
+          <Plus size={16} color="#0F172A" />
+          <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12 }}>
+            Añadir Manual
+          </Text>
+        </TouchableOpacity>
       </View>
+
+      <ManualWorkoutModal
+        visible={showManualModal}
+        onClose={() => setShowManualModal(false)}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollList}>
         {completedList.length === 0 ? (
@@ -73,7 +99,16 @@ export const HistoryScreen: React.FC = () => {
                   {workout.heartRate?.avgHr && (
                     <View style={styles.metaItem}>
                       <Heart size={13} color="#EF4444" />
-                      <Text style={styles.metaTextHr}>{workout.heartRate.avgHr} bpm</Text>
+                      <Text style={styles.metaTextHr}>
+                        {workout.heartRate.avgHr}
+                        {workout.heartRate.maxHr ? ` / ${workout.heartRate.maxHr}` : ''} bpm
+                      </Text>
+                    </View>
+                  )}
+                  {workout.calories && (
+                    <View style={styles.metaItem}>
+                      <Flame size={13} color="#F59E0B" />
+                      <Text style={[styles.metaText, { color: '#F59E0B' }]}>{workout.calories} kcal</Text>
                     </View>
                   )}
                 </View>

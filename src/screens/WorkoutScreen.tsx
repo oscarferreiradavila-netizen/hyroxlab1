@@ -15,6 +15,7 @@ import { showAlert } from '../utils/alert';
 import { wattsToBikeKmh, wattsToRow500mSec, formatPace500m, pace500mToWatts } from '../utils/ergMath';
 import { analyzePostWorkoutImpressions } from '../services/geminiCoach';
 import { TrainingModality, Workout, WorkoutSet } from '../types/training';
+import { ManualWorkoutModal } from '../components/ManualWorkoutModal';
 
 const CUSTOM_MODALITIES: { key: TrainingModality; label: string }[] = [
   { key: 'strength', label: 'Pesas' },
@@ -56,6 +57,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [customTitle, setCustomTitle] = useState('Mi Entrenamiento');
   const [customModality, setCustomModality] = useState<TrainingModality>('strength');
   const [newSportName, setNewSportName] = useState('');
+  const [showDirectManualModal, setShowDirectManualModal] = useState(false);
   const [customExerciseName, setCustomExerciseName] = useState('');
   const [customWeight, setCustomWeight] = useState('');
   const [customReps, setCustomReps] = useState('');
@@ -396,19 +398,31 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
       <View style={styles.emptyContainer}>
         <Text style={styles.emptyTitle}>NO HAY SESIÓN ACTIVA</Text>
         <Text style={styles.emptySubtitle}>
-          Puedes iniciar un entreno generado desde "Hoy" o registrar tu propio entrenamiento aquí para que cuente en tus estadísticas y para el Coach.
+          Puedes iniciar un entreno en vivo, o registrar directamente un entrenamiento ya hecho (con fecha y datos de Strava) sin darle a iniciar.
         </Text>
+        <TouchableOpacity
+          style={[styles.goBackButton, { backgroundColor: '#38BDF8', marginBottom: 12 }]}
+          onPress={() => setShowDirectManualModal(true)}
+        >
+          <Plus size={20} color="#0F172A" />
+          <Text style={styles.goBackButtonText}>REGISTRAR YA HECHO (SIN INICIAR)</Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.goBackButton, { backgroundColor: '#10B981', marginBottom: 12 }]}
           onPress={() => setShowCustomBuilder(true)}
         >
           <Plus size={20} color="#0F172A" />
-          <Text style={styles.goBackButtonText}>CREAR MI PROPIO ENTRENO</Text>
+          <Text style={styles.goBackButtonText}>CREAR Y EMPEZAR EN VIVO</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.goBackButton} onPress={onBackToToday}>
           <ArrowLeft size={20} color="#0F172A" />
           <Text style={styles.goBackButtonText}>IR A LA PANTALLA HOY</Text>
         </TouchableOpacity>
+
+        <ManualWorkoutModal
+          visible={showDirectManualModal}
+          onClose={() => setShowDirectManualModal(false)}
+        />
       </View>
     );
   }

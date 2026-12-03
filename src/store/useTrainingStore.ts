@@ -33,6 +33,7 @@ interface TrainingState {
     calories?: number;
   }) => Promise<Workout | null>;
   addWorkout: (workout: Workout) => Promise<void>;
+  logManualWorkout: (workout: Workout) => Promise<void>;
   addChatMessage: (msg: ChatMessage) => Promise<void>;
   addStatEntry: (entry: StatEntry) => Promise<void>;
   deleteStatEntry: (id: string) => Promise<void>;
@@ -687,6 +688,87 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const updated = [workout, ...get().workouts];
     set({ workouts: updated });
     await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updated));
+  },
+
+  logManualWorkout: async (workout) => {
+    const keys = getStorageKeys(get().activeUserId);
+    const updatedWorkouts = [workout, ...get().workouts].sort((a, b) =>
+      b.scheduledDate.localeCompare(a.scheduledDate)
+    );
+    const newStatEntries: StatEntry[] = [...get().statEntries];
+    const currentRecords = [...get().records];
+    let statsChanged = false;
+    let recordsChanged = false;
+
+    for (const block of workout.blocks) {
+      for (const s of block.sets) {
+        const wKg = s.actualWeightKg ?? s.targetWeightKg;
+        const reps = s.actualReps ?? s.targetReps;
+        const dur = s.actualDurationSec ?? s.targetDurationSec;
+        const dist = s.actualDistanceM ?? s.targetDistanceM;
+        const watts = s.actualWattsAvg ?? s.targetWatts;
+
+        if (wKg) {
+          const existing = currentRecords.find(
+            (r) => r.exerciseName === s.exerciseName && r.metricType === '1RM_kg'
+          );
+          if (!existing || wKg > existing.recordValue) {
+            recordsChanged = true;
+            if (existing) {
+              existing.recordValue = wKg;
+              existing.date = workout.scheduledDate;
+              existing.workoutTitle = workout.title;
+            } else {
+              currentRecords.push({
+                id: 'pr_' + Date.now() + Math.random().toString(36).slice(2, 5),
+                exerciseName: s.exerciseName,
+                metricType: '1RM_kg',
+                recordValue: wKg,
+                unit: 'kg',
+                date: workout.scheduledDate,
+                workoutTitle: workout.title,
+              });
+            }
+          }
+        }
+
+        if (wKg || dur || watts || dist || workout.modality === 'other_sport') {
+          const exLower = s.exerciseName.toLowerCase();
+          let cat: StatEntry['category'] = 'strength';
+          if (workout.modality === 'other_sport') cat = 'sports';
+          else if (workout.modality === 'rowing' || exLower.includes('remo') || exLower.includes('row') || exLower.includes('ski')) cat = 'rowing';
+          else if (workout.modality === 'bike_erg' || exLower.includes('bici') || exLower.includes('bike')) cat = 'bike';
+          else if (workout.modality === 'swimming' || exLower.includes('nad') || exLower.includes('crol')) cat = 'swimming';
+          else if (workout.modality === 'hyrox_adapted') cat = 'hyrox';
+          else if (workout.modality === 'crossfit_no_impact') cat = 'crossfit';
+
+          newStatEntries.unshift({
+            id: 'st_man_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            category: cat,
+            name: workout.modality === 'other_sport' ? workout.title : s.exerciseName,
+            weightKg: wKg,
+            reps,
+            distanceM: dist,
+            durationSec: dur ?? workout.actualDurationSec,
+            watts,
+            date: workout.scheduledDate,
+          });
+          statsChanged = true;
+        }
+      }
+    }
+
+    set({
+      workouts: updatedWorkouts,
+      statEntries: newStatEntries,
+      records: currentRecords,
+    });
+
+    await Promise.all([
+      AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updatedWorkouts)),
+      statsChanged ? AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(newStatEntries)) : Promise.resolve(),
+      recordsChanged ? AsyncStorage.setItem(keys.RECORDS, JSON.stringify(currentRecords)) : Promise.resolve(),
+    ]);
   },
 
   addChatMessage: async (msg) => {
