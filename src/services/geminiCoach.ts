@@ -125,6 +125,105 @@ async function callGeminiApi(
   return { ok: false, error: lastErr || 'Error desconocido' };
 }
 
+function cleanDisplayText(input: string): string {
+  let text = input || '';
+  // Quitar cualquier bloque de código cerrado o truncado (```json ... ``` o ``` ...)
+  text = text.replace(/```(?:json)?[\s\S]*?```/gi, '');
+  text = text.replace(/```(?:json)?[\s\S]*$/gi, '');
+  // Quitar objetos JSON sueltos que empiecen con { "title" o { "blocks" (cerrados o truncados)
+  const rawJsonIdx = text.search(/\{\s*"(?:title|modality|blocks)"\s*:/i);
+  if (rawJsonIdx !== -1) {
+    text = text.slice(0, rawJsonIdx);
+  }
+  // Quitar menciones técnicas tipo "Aquí tienes el bloque JSON:" al final
+  text = text.replace(/(?:aquí tienes|adjunto|te dejo)[^\n]*json[^\n]*:?\s*$/gi, '');
+  // Limpiar formato Markdown para que se lea en letra normal y nítida
+  text = text
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return text;
+}
+
+function extractBalancedJsonObject(raw: string): string | null {
+  const start = raw.search(/\{\s*"(?:title|modality|blocks)"\s*:/i);
+  if (start === -1) return null;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < raw.length; i++) {
+    const ch = raw[i];
+    if (escape) {
+      escape = false;
+      continue;
+    }
+    if (ch === '\\') {
+      escape = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return raw.slice(start, i + 1);
+      }
+    }
+  }
+  return null;
+}
+
+function parseAiCoachResponse(rawContent: string, idPrefix: string): { text: string; workout?: Workout } {
+  const fencedMatch = rawContent.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidateJson = fencedMatch?.[1] || extractBalancedJsonObject(rawContent);
+  let parsedWorkout: Workout | undefined = undefined;
+
+  if (candidateJson) {
+    try {
+      const rawJson = JSON.parse(candidateJson);
+      if (rawJson && Array.isArray(rawJson.blocks) && rawJson.blocks.length > 0) {
+        parsedWorkout = {
+          ...rawJson,
+          id: `${idPrefix}_${Date.now()}`,
+          status: 'planned',
+          scheduledDate: new Date().toISOString().split('T')[0],
+          generatedByAi: true,
+          blocks: rawJson.blocks.map((blk: any, bIdx: number) => ({
+            id: blk.id || `b_${bIdx + 1}`,
+            blockType: blk.blockType || 'main',
+            title: String(blk.title || `Bloque ${bIdx + 1}`),
+            instructions: blk.instructions ? cleanDisplayText(String(blk.instructions)) : undefined,
+            rounds: typeof blk.rounds === 'number' && blk.rounds > 0 ? blk.rounds : 1,
+            sets: Array.isArray(blk.sets)
+              ? blk.sets.map((s: any, sIdx: number) => ({
+                  ...s,
+                  id: s.id || `s_${bIdx}_${sIdx}`,
+                  exerciseName: String(s.exerciseName || 'Ejercicio'),
+                  completed: false,
+                }))
+              : [],
+          })),
+        };
+      }
+    } catch (err) {
+      console.warn('Could not parse workout JSON:', err);
+    }
+  }
+
+  const cleanText = cleanDisplayText(rawContent);
+  return {
+    text: cleanText || 'Aquí tienes tu sesión preparada para hoy.',
+    workout: parsedWorkout,
+  };
+}
+
 export async function askGeminiCoach(
   userMessage: string,
   profile: UserProfile,
@@ -200,9 +299,9 @@ REGLAS VITALES E INQUEBRANTABLES:
    - Z2 Bici: ${Math.round(profile.bikeFtpWatts * 0.65)} W | Z4 Bici: ${Math.round(profile.bikeFtpWatts * 0.95)} W.
    - Z2 Remo: ${Math.round(profile.rowFtpWatts * 0.68)} W | Z4 Remo: ${Math.round(profile.rowFtpWatts * 0.96)} W.
 3. MEMORIA Y ENSEÑANZA: Menciona explícitamente sus sesiones recientes o marcas cuando sea relevante (ej. "Vi que en tu último entreno tuviste RPE 8...", "Para superar tus 110kg en sentadilla..."), dale consejos concretos para mejorar y varía los formatos (EMOM, AMRAP, pirámides, intervalos, fuerza).
-4. TONO: Cercano, motivador, técnico, en español.
+4. TONO Y TEXTO LIMPIO: Cercano, motivador, técnico, en español. Escribe la explicación en texto normal y nítido (sin asteriscos **, sin almohadillas ###, sin formato Markdown y SIN mencionar la palabra JSON).
 5. FORMATO JSON SI PRESCRIBES SESIÓN:
-   Si el atleta pide o necesita un entrenamiento hoy, incluye al final un bloque JSON exacto:
+   Si el atleta pide o necesita un entrenamiento hoy, incluye SIEMPRE al final (separado de tu texto normal) un bloque JSON exacto y completo:
    \`\`\`json
    {
      "title": "Nombre variado de la sesión",
@@ -243,7 +342,7 @@ REGLAS VITALES E INQUEBRANTABLES:
         })),
       { role: 'user' as const, content: userMessage },
     ];
-    const groqRes = await callGroqApi(apiKey, systemInstruction, groqMessages, 1600);
+    const groqRes = await callGroqApi(apiKey, systemInstruction, groqMessages, 2400);
     if (!groqRes.ok) {
       return generateLocalFallbackResponse(
         userMessage,
@@ -253,27 +352,7 @@ REGLAS VITALES E INQUEBRANTABLES:
         `(Nota: error con Groq ${groqRes.error}, usando entrenador local)`
       );
     }
-    const rawContent = groqRes.text || '';
-    const jsonMatch = rawContent.match(/```json\s*([\s\S]*?)\s*```/);
-    let parsedWorkout: Workout | undefined = undefined;
-    if (jsonMatch && jsonMatch[1]) {
-      try {
-        const rawJson = JSON.parse(jsonMatch[1]);
-        parsedWorkout = {
-          ...rawJson,
-          id: 'ai_' + Date.now(),
-          status: 'planned',
-          scheduledDate: new Date().toISOString().split('T')[0],
-          generatedByAi: true,
-        };
-      } catch (err) {
-        console.warn('Could not parse workout JSON:', err);
-      }
-    }
-    return {
-      text: rawContent.replace(/```json[\s\S]*?```/, '').trim() || 'Aquí tienes tu sesión para hoy.',
-      workout: parsedWorkout,
-    };
+    return parseAiCoachResponse(groqRes.text || '', 'ai');
   }
 
   // Construir historial conversacional para que la IA recuerde mensajes anteriores
@@ -298,7 +377,7 @@ REGLAS VITALES E INQUEBRANTABLES:
     contents: conversationPayload,
     generationConfig: {
       temperature: 0.5,
-      maxOutputTokens: 1600,
+      maxOutputTokens: 2400,
     },
   });
 
@@ -313,31 +392,7 @@ REGLAS VITALES E INQUEBRANTABLES:
     );
   }
 
-  const rawContent = result.text || '';
-
-  const jsonMatch = rawContent.match(/```json\s*([\s\S]*?)\s*```/);
-  let parsedWorkout: Workout | undefined = undefined;
-
-  if (jsonMatch && jsonMatch[1]) {
-    try {
-      const rawJson = JSON.parse(jsonMatch[1]);
-      parsedWorkout = {
-        ...rawJson,
-        id: 'gemini_' + Date.now(),
-        status: 'planned',
-        scheduledDate: new Date().toISOString().split('T')[0],
-        generatedByAi: true,
-      };
-    } catch (err) {
-      console.warn('Could not parse workout JSON from Gemini:', err);
-    }
-  }
-
-  const cleanText = rawContent.replace(/```json[\s\S]*?```/, '').trim();
-  return {
-    text: cleanText || 'Aquí tienes tu sesión optimizada sin impacto para hoy.',
-    workout: parsedWorkout,
-  };
+  return parseAiCoachResponse(result.text || '', 'gemini');
 }
 
 function generateLocalFallbackResponse(
@@ -435,51 +490,6 @@ export async function analyzePostWorkoutImpressions(
 
   const apiKey = profile.geminiApiKey.trim();
 
-  // Soporte directo para Groq (gsk_...) 100% gratis sin tarjeta
-  if (apiKey.startsWith('gsk_')) {
-    const groqMessages = [
-      ...chatHistory
-        .filter((m) => m.sender === 'user' || m.sender === 'coach')
-        .slice(-10)
-        .map((m) => ({
-          role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
-          content: m.text,
-        })),
-      { role: 'user' as const, content: userMessage },
-    ];
-    const groqRes = await callGroqApi(apiKey, systemInstruction, groqMessages, 1600);
-    if (!groqRes.ok) {
-      return generateLocalFallbackResponse(
-        userMessage,
-        profile,
-        recentWorkouts,
-        statEntries,
-        `(Nota: error con Groq ${groqRes.error}, usando entrenador local)`
-      );
-    }
-    const rawContent = groqRes.text || '';
-    const jsonMatch = rawContent.match(/```json\s*([\s\S]*?)\s*```/);
-    let parsedWorkout: Workout | undefined = undefined;
-    if (jsonMatch && jsonMatch[1]) {
-      try {
-        const rawJson = JSON.parse(jsonMatch[1]);
-        parsedWorkout = {
-          ...rawJson,
-          id: 'ai_' + Date.now(),
-          status: 'planned',
-          scheduledDate: new Date().toISOString().split('T')[0],
-          generatedByAi: true,
-        };
-      } catch (err) {
-        console.warn('Could not parse workout JSON:', err);
-      }
-    }
-    return {
-      text: rawContent.replace(/```json[\s\S]*?```/, '').trim() || 'Aquí tienes tu sesión para hoy.',
-      workout: parsedWorkout,
-    };
-  }
-
   const prompt = `Eres el Entrenador Personal de ${profile.name} (política estricta Cero Impacto, nivel ${profile.fitnessLevel || 'intermedio'}, Semana ${profile.progressionWeek || 1}).
 El atleta acaba de terminar el entrenamiento "${workout.title}" (${workout.durationMin} min) con un RPE percibido de ${rpe}/10.
 Sus impresiones/sensaciones escritas al terminar son: "${notes || 'Sin comentarios adicionales'}".
@@ -497,7 +507,7 @@ Responde en 2-3 frases directas, empáticas y técnicas en español:
       });
 
   if (result.ok && result.text?.trim()) {
-    return result.text.trim();
+    return cleanDisplayText(result.text);
   }
 
   return `¡Buen trabajo hoy, ${profile.name}! He guardado tus sensaciones (RPE ${rpe}/10) en tu memoria de entrenamiento para adaptar la próxima sesión.`;

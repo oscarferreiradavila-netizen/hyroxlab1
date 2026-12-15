@@ -15,6 +15,25 @@ interface WorkoutWhiteboardProps {
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+function cleanReadableText(input?: string): string {
+  if (!input) return '';
+  let text = input;
+  text = text.replace(/```(?:json)?[\s\S]*?```/gi, '');
+  text = text.replace(/```(?:json)?[\s\S]*$/gi, '');
+  const rawJsonIdx = text.search(/\{\s*"(?:title|modality|blocks)"\s*:/i);
+  if (rawJsonIdx !== -1) {
+    text = text.slice(0, rawJsonIdx);
+  }
+  text = text.replace(/(?:aquí tienes|adjunto|te dejo)[^\n]*json[^\n]*:?\s*$/gi, '');
+  return text
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
   workout,
   athleteName,
@@ -23,6 +42,7 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
   onStartWorkout,
   onRegenerate,
 }) => {
+  const cleanCoachNote = cleanReadableText(coachNote);
   return (
     <View style={styles.board}>
       {/* MARCO SUPERIOR ESTILO PIZARRA DE BOX */}
@@ -42,12 +62,12 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
       </Text>
 
       {/* NOTA TÁCTICA DEL COACH */}
-      {coachNote && (
+      {cleanCoachNote ? (
         <View style={styles.coachNoteBox}>
           <Text style={styles.coachNoteLabel}>💬 INDICACIONES DEL COACH:</Text>
-          <Text style={styles.coachNoteText}>{coachNote}</Text>
+          <Text style={styles.coachNoteText}>{cleanCoachNote}</Text>
         </View>
-      )}
+      ) : null}
 
       {/* BLOQUES EN LA PIZARRA (A, B, C...) */}
       <View style={styles.blocksList}>
@@ -67,9 +87,9 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
                 )}
               </View>
 
-              {block.instructions && (
-                <Text style={styles.blockInstructions}>{block.instructions}</Text>
-              )}
+              {block.instructions && cleanReadableText(block.instructions) ? (
+                <Text style={styles.blockInstructions}>{cleanReadableText(block.instructions)}</Text>
+              ) : null}
 
               <View style={styles.setsContainer}>
                 {block.sets.map((s, sIdx) => {
@@ -228,9 +248,10 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   coachNoteText: {
-    fontSize: 12,
-    color: '#E2E8F0',
-    lineHeight: 18,
+    fontSize: 13.5,
+    color: '#F1F5F9',
+    lineHeight: 20,
+    fontWeight: '400',
   },
   blocksList: {
     gap: 14,
@@ -280,11 +301,11 @@ const styles = StyleSheet.create({
     color: '#10B981',
   },
   blockInstructions: {
-    fontSize: 12,
-    color: '#94A3B8',
-    fontStyle: 'italic',
-    marginBottom: 8,
-    lineHeight: 17,
+    fontSize: 13,
+    color: '#CBD5E1',
+    fontWeight: '400',
+    marginBottom: 9,
+    lineHeight: 19,
   },
   setsContainer: {
     gap: 8,
@@ -306,10 +327,11 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   setName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#F1F5F9',
+    color: '#F8FAFC',
     flexShrink: 1,
+    lineHeight: 20,
   },
   setTargets: {
     flexDirection: 'row',
