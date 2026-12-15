@@ -134,7 +134,7 @@ export const StatsScreen: React.FC = () => {
   const [hyroxFormMode, setHyroxFormMode] = useState<'race' | 'single'>('race');
   const [hyroxDateInput, setHyroxDateInput] = useState<string>(new Date().toISOString().split('T')[0]);
   const [hyroxRaceLabel, setHyroxRaceLabel] = useState<string>('');
-  const [hyroxSplits, setHyroxSplits] = useState<Record<string, { min: string; sec: string }>>({});
+  const [hyroxSplits, setHyroxSplits] = useState<Record<string, { min: string; sec: string; alt?: string }>>({});
 
   // Formulario de nueva marca
   const [nameInput, setNameInput] = useState('');
@@ -233,6 +233,18 @@ export const StatsScreen: React.FC = () => {
       [splitName]: {
         min: field === 'min' ? digitsOnly : prev[splitName]?.min || '',
         sec: field === 'sec' ? digitsOnly : prev[splitName]?.sec || '',
+        alt: prev[splitName]?.alt || '',
+      },
+    }));
+  };
+
+  const updateHyroxSplitAlt = (splitName: string, altText: string) => {
+    setHyroxSplits((prev) => ({
+      ...prev,
+      [splitName]: {
+        min: prev[splitName]?.min || '',
+        sec: prev[splitName]?.sec || '',
+        alt: altText,
       },
     }));
   };
@@ -256,21 +268,28 @@ export const StatsScreen: React.FC = () => {
     let totalRunSec = 0;
     let totalStationsSec = 0;
     let totalRoxzoneSec = 0;
+    let altCount = 0;
 
     HYROX_RACE_SPLITS.forEach((sp, idx) => {
       const sec = getSplitSeconds(sp.name);
-      if (sec <= 0) return;
+      const altText = (hyroxSplits[sp.name]?.alt || '').trim();
+      if (sec <= 0 && !altText) return;
       if (sp.kind === 'run') totalRunSec += sec;
       else if (sp.kind === 'station') totalStationsSec += sec;
       else totalRoxzoneSec += sec;
+      if (altText) altCount++;
+
+      const noteParts: string[] = [];
+      if (tag) noteParts.push(tag);
+      if (altText) noteParts.push(`Sustituido por: ${altText}`);
 
       entriesToAdd.push({
         id: `hyx_${baseId}_${idx}`,
         category: 'hyrox',
         name: sp.name,
         distanceM: sp.distanceM,
-        durationSec: sec,
-        notes: tag || undefined,
+        durationSec: sec > 0 ? sec : undefined,
+        notes: noteParts.length > 0 ? noteParts.join(' • ') : undefined,
         date: validDate,
       });
     });
@@ -287,6 +306,7 @@ export const StatsScreen: React.FC = () => {
       if (totalRunSec > 0) summaryParts.push(`8km: ${formatTime(totalRunSec)}`);
       if (totalStationsSec > 0) summaryParts.push(`Estaciones: ${formatTime(totalStationsSec)}`);
       if (totalRoxzoneSec > 0) summaryParts.push(`Roxzone: ${formatTime(totalRoxzoneSec)}`);
+      if (altCount > 0) summaryParts.push(`${altCount} sust.`);
       entriesToAdd.unshift({
         id: `hyx_${baseId}_total`,
         category: 'hyrox',
@@ -654,8 +674,9 @@ export const StatsScreen: React.FC = () => {
               </View>
 
               {HYROX_RACE_SPLITS.map((sp) => {
-                const val = hyroxSplits[sp.name] || { min: '', sec: '' };
+                const val = hyroxSplits[sp.name] || { min: '', sec: '', alt: '' };
                 const isRun = sp.kind === 'run';
+                const isStation = sp.kind === 'station';
                 const isRox = sp.kind === 'roxzone';
                 return (
                   <View
@@ -664,38 +685,50 @@ export const StatsScreen: React.FC = () => {
                       styles.hyroxSplitRow,
                       isRun && styles.hyroxSplitRowRun,
                       isRox && styles.hyroxSplitRowRox,
+                      { flexDirection: 'column', alignItems: 'stretch' },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.hyroxSplitLabel,
-                        isRun && { color: '#38BDF8' },
-                        isRox && { color: '#94A3B8' },
-                      ]}
-                    >
-                      {sp.shortLabel}
-                    </Text>
-                    <View style={styles.hyroxSplitTimeBox}>
-                      <TextInput
-                        style={styles.hyroxSplitInput}
-                        value={val.min}
-                        onChangeText={(t) => updateHyroxSplit(sp.name, 'min', t)}
-                        keyboardType="numeric"
-                        placeholder="min"
-                        placeholderTextColor="#475569"
-                        maxLength={2}
-                      />
-                      <Text style={styles.timeColon}>:</Text>
-                      <TextInput
-                        style={styles.hyroxSplitInput}
-                        value={val.sec}
-                        onChangeText={(t) => updateHyroxSplit(sp.name, 'sec', t)}
-                        keyboardType="numeric"
-                        placeholder="seg"
-                        placeholderTextColor="#475569"
-                        maxLength={2}
-                      />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text
+                        style={[
+                          styles.hyroxSplitLabel,
+                          isRun && { color: '#38BDF8' },
+                          isRox && { color: '#94A3B8' },
+                        ]}
+                      >
+                        {sp.shortLabel}
+                      </Text>
+                      <View style={styles.hyroxSplitTimeBox}>
+                        <TextInput
+                          style={styles.hyroxSplitInput}
+                          value={val.min}
+                          onChangeText={(t) => updateHyroxSplit(sp.name, 'min', t)}
+                          keyboardType="numeric"
+                          placeholder="min"
+                          placeholderTextColor="#475569"
+                          maxLength={2}
+                        />
+                        <Text style={styles.timeColon}>:</Text>
+                        <TextInput
+                          style={styles.hyroxSplitInput}
+                          value={val.sec}
+                          onChangeText={(t) => updateHyroxSplit(sp.name, 'sec', t)}
+                          keyboardType="numeric"
+                          placeholder="seg"
+                          placeholderTextColor="#475569"
+                          maxLength={2}
+                        />
+                      </View>
                     </View>
+                    {isStation && (
+                      <TextInput
+                        style={styles.hyroxAltInput}
+                        value={val.alt || ''}
+                        onChangeText={(t) => updateHyroxSplitAlt(sp.name, t)}
+                        placeholder="¿Sin material? Escribe qué hiciste (ej: Bici 1km, Peso muerto...)"
+                        placeholderTextColor="#475569"
+                      />
+                    )}
                   </View>
                 );
               })}
@@ -1622,6 +1655,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     borderWidth: 1,
     borderColor: '#334155',
+  },
+  hyroxAltInput: {
+    marginTop: 6,
+    backgroundColor: '#1E293B',
+    color: '#CBD5E1',
+    fontSize: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: '#293548',
   },
   hyroxTotalsBox: {
     flexDirection: 'row',
