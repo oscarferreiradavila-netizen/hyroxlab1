@@ -74,13 +74,13 @@ export const cloudSyncService = {
         return { ok: true, message: '¡Conectado correctamente a tu nube de Supabase!' };
       }
       const errText = await res.text();
-      if (res.status === 404 || errText.includes('hyroxlab_sync')) {
+      if (res.status === 404) {
         return {
           ok: false,
-          message: 'Conexión OK, pero falta crear la tabla "hyroxlab_sync" en SQL Editor de Supabase.',
+          message: `No se encuentra la tabla (HTTP 404): ${errText.slice(0, 140)}`,
         };
       }
-      return { ok: false, message: `Error HTTP ${res.status}: ${errText.slice(0, 120)}` };
+      return { ok: false, message: `Error HTTP ${res.status}: ${errText.slice(0, 140)}` };
     } catch (e: any) {
       return { ok: false, message: `Error de red: ${e?.message || 'Sin conexión'}` };
     }
