@@ -23,6 +23,7 @@ const TABS: { key: StatsTab; label: string; emoji: string }[] = [
   { key: 'rowing', label: 'Remo', emoji: '🚣' },
   { key: 'bike', label: 'Bici', emoji: '🚴' },
   { key: 'swimming', label: 'Nadar', emoji: '🏊' },
+  { key: 'running', label: 'Carrera', emoji: '🏃' },
   { key: 'hyrox', label: 'Hyrox', emoji: '⚡' },
   { key: 'sports', label: 'Deportes', emoji: '🏄' },
 ];
@@ -53,6 +54,7 @@ const PRESETS: Record<StatCategory, string[]> = {
   rowing: ['500m Remo', '1.000m Remo', '2.000m Remo', '5.000m Remo', '10.000m Remo'],
   bike: ['1 km BikeErg', '4 km BikeErg', '10 km BikeErg', '20 km BikeErg', 'Test 20 min FTP'],
   swimming: ['100m Crol', '200m Crol', '400m Crol', '750m Crol', '1.000m Crol', '1.500m Crol'],
+  running: ['400m Serie', '1 km', '5 km', '10 km', 'Media Maratón (21.1 km)', 'Maratón (42.2 km)'],
   hyrox: [
     'SkiErg 1.000m',
     'Sled Push 50m',
@@ -370,6 +372,7 @@ export const StatsScreen: React.FC = () => {
             {cat === 'rowing' && 'REGISTRAR TIEMPO Y DISTANCIA EN REMO'}
             {cat === 'bike' && 'REGISTRAR TIEMPO Y DISTANCIA EN BICI'}
             {cat === 'swimming' && 'REGISTRAR TIEMPO Y DISTANCIA EN PISCINA'}
+            {cat === 'running' && 'REGISTRAR TIEMPO Y DISTANCIA EN CARRERA'}
             {cat === 'hyrox' && 'REGISTRAR ESTACIÓN HYROX'}
             {cat === 'sports' && 'REGISTRAR SESIÓN DE DEPORTE (SURF, WINDSURF...)'}
           </Text>
@@ -444,7 +447,7 @@ export const StatsScreen: React.FC = () => {
               </View>
             )}
 
-            {(cat === 'rowing' || cat === 'bike' || cat === 'swimming' || cat === 'hyrox' || cat === 'sports') && (
+            {(cat === 'rowing' || cat === 'bike' || cat === 'swimming' || cat === 'running' || cat === 'hyrox' || cat === 'sports') && (
               <View style={styles.fieldBox}>
                 <Text style={styles.inputLabel}>DISTANCIA (M)</Text>
                 <TextInput
@@ -545,6 +548,9 @@ export const StatsScreen: React.FC = () => {
                 } else if (entry.category === 'swimming' && entry.distanceM && entry.durationSec) {
                   const split100 = Math.round((entry.durationSec / entry.distanceM) * 100);
                   paceText = `Ritmo: ${formatTime(split100)} /100m`;
+                } else if (entry.category === 'running' && entry.distanceM && entry.durationSec) {
+                  const splitKm = Math.round((entry.durationSec / entry.distanceM) * 1000);
+                  paceText = `Ritmo: ${formatTime(splitKm)} /km`;
                 } else if (entry.category === 'bike' && entry.distanceM && entry.durationSec) {
                   const kmh = ((entry.distanceM / 1000) / (entry.durationSec / 3600)).toFixed(1);
                   paceText = `Vel: ${kmh} km/h`;

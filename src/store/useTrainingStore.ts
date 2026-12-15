@@ -571,6 +571,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
         const exLower = s.exerciseName.toLowerCase();
         let cat: StatEntry['category'] = 'strength';
         if (completedWorkout.modality === 'other_sport') cat = 'sports';
+        else if (completedWorkout.modality === 'running' || exLower.includes('carrera') || exLower.includes('correr') || exLower.includes('run')) cat = 'running';
         else if (exLower.includes('remo') || exLower.includes('row') || exLower.includes('ski')) cat = 'rowing';
         else if (exLower.includes('bici') || exLower.includes('bike')) cat = 'bike';
         else if (exLower.includes('nad') || exLower.includes('crol') || exLower.includes('piscina')) cat = 'swimming';
@@ -765,6 +766,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
           const exLower = s.exerciseName.toLowerCase();
           let cat: StatEntry['category'] = 'strength';
           if (workout.modality === 'other_sport') cat = 'sports';
+          else if (workout.modality === 'running' || exLower.includes('carrera') || exLower.includes('correr') || exLower.includes('run')) cat = 'running';
           else if (workout.modality === 'rowing' || exLower.includes('remo') || exLower.includes('row') || exLower.includes('ski')) cat = 'rowing';
           else if (workout.modality === 'bike_erg' || exLower.includes('bici') || exLower.includes('bike')) cat = 'bike';
           else if (workout.modality === 'swimming' || exLower.includes('nad') || exLower.includes('crol')) cat = 'swimming';

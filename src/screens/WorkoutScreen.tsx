@@ -23,6 +23,7 @@ const CUSTOM_MODALITIES: { key: TrainingModality; label: string }[] = [
   { key: 'rowing', label: 'Remo' },
   { key: 'bike_erg', label: 'Bici' },
   { key: 'swimming', label: 'Nadar' },
+  { key: 'running', label: 'Carrera' },
   { key: 'hyrox_adapted', label: 'Hyrox' },
   { key: 'other_sport', label: '🏄 Surf / Otros Deportes' },
 ];

@@ -24,6 +24,7 @@ const MODALITY_OPTIONS: { key: TrainingModality; label: string; emoji: string }[
   { key: 'crossfit_no_impact', label: 'CrossFit', emoji: '🏋️' },
   { key: 'hyrox_adapted', label: 'Hyrox', emoji: '⚡' },
   { key: 'swimming', label: 'Nadar', emoji: '🏊' },
+  { key: 'running', label: 'Carrera', emoji: '🏃' },
   { key: 'strength', label: 'Pesas', emoji: '💪' },
 ];
 

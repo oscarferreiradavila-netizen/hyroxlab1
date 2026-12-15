@@ -355,6 +355,63 @@ export function generatePrescribedWorkout(options: GeneratorOptions): Workout {
       };
     }
 
+    case 'running': {
+      const variants = [
+        {
+          title: `Carrera: Rodaje Base Z2 + Rectas (${durationMin} min)${recoveryTag}`,
+          mainTitle: 'Rodaje Aeróbico Continuo',
+          instructions: 'Mantén un ritmo conversacional cómodo (Zona 2). Al terminar haz 4 rectas progresivas de 80m.',
+          rounds: 1,
+          sets: [
+            { id: 's_run_1', exerciseName: 'Carrera Continua Zona 2', targetDurationSec: Math.max(900, (durationMin - 10) * 60), completed: false },
+            { id: 's_run_2', exerciseName: 'Rectas Progresivas 80m', targetReps: 4, targetDistanceM: 80, targetRestSec: 45, completed: false },
+          ],
+        },
+        {
+          title: `Carrera: Series 6 x 1.000m Umbral (${durationMin} min)${recoveryTag}`,
+          mainTitle: 'Series 6 x 1.000m a Ritmo Umbral',
+          instructions: 'Corre cada 1.000m a ritmo fuerte y constante. Recupera 90 seg caminando o trote muy suave.',
+          rounds: 6,
+          sets: [
+            { id: 's_run_1', exerciseName: 'Carrera 1.000m Ritmo Umbral', targetDistanceM: 1000, targetRestSec: 90, completed: false },
+          ],
+        },
+        {
+          title: `Carrera: Fartlek Cambios de Ritmo (${durationMin} min)${recoveryTag}`,
+          mainTitle: 'Fartlek 8 x (2 min fuerte / 2 min suave)',
+          instructions: 'Alterna 2 minutos a ritmo exigente (RPE 8) con 2 minutos de trote suave (RPE 5).',
+          rounds: 8,
+          sets: [
+            { id: 's_run_1', exerciseName: 'Carrera Intervalo Fartlek', targetDurationSec: 120, targetRestSec: 120, completed: false },
+          ],
+        },
+      ];
+      const chosen = variants[variant];
+      return {
+        id: workoutId,
+        title: chosen.title,
+        modality: 'running',
+        status: 'planned',
+        scheduledDate: todayStr,
+        durationMin,
+        blocks: [
+          {
+            id: 'b_warmup',
+            blockType: 'warmup',
+            title: 'Calentamiento y Movilidad',
+            sets: [{ id: 's_run_w1', exerciseName: 'Trote Suave + Movilidad Tobillos/Cadera', targetDurationSec: 360, completed: false }],
+          },
+          { id: 'b_main', blockType: 'intervals', title: chosen.mainTitle, instructions: chosen.instructions, rounds: chosen.rounds, sets: chosen.sets },
+          {
+            id: 'b_cooldown',
+            blockType: 'cooldown',
+            title: 'Vuelta a la Calma',
+            sets: [{ id: 's_run_c1', exerciseName: 'Trote / Caminata + Estiramientos', targetDurationSec: 240, completed: false }],
+          },
+        ],
+      };
+    }
+
     case 'swimming':
     default: {
       const cssSec = userProfile.swimCssPace100mSec || 105;
@@ -422,6 +479,7 @@ const MODALITY_LABELS: Record<TrainingModality, string> = {
   crossfit_no_impact: 'CrossFit',
   hyrox_adapted: 'Hyrox',
   swimming: 'Nadar',
+  running: 'Carrera',
   strength: 'Pesas',
   other_sport: 'Deporte',
 };
