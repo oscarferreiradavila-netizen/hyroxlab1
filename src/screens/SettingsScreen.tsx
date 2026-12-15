@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,15 +9,16 @@ import {
   Switch,
   Alert,
 } from 'react-native';
-import { User, Zap, Heart, Key, Share2, ShieldCheck, RefreshCw, Activity } from 'lucide-react-native';
+import { User, Zap, Heart, Key, Share2, ShieldCheck, RefreshCw, Activity, Cloud } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { healthKitService } from '../services/healthKitService';
 import { stravaService } from '../services/stravaService';
 import { showAlert } from '../utils/alert';
 import { testGeminiConnection } from '../services/geminiCoach';
+import { cloudSyncService } from '../services/cloudSyncService';
 
 export const SettingsScreen: React.FC = () => {
-  const { profile, updateProfile, addWorkout, logoutUser, activeUserId } = useTrainingStore();
+  const { profile, updateProfile, addWorkout, logoutUser, activeUserId, syncToCloud, syncFromCloud } = useTrainingStore();
 
   const [name, setName] = useState(profile.name);
   const [weightKg, setWeightKg] = useState(profile.weightKg.toString());
@@ -30,6 +31,44 @@ export const SettingsScreen: React.FC = () => {
   const [isStravaConnected, setIsStravaConnected] = useState(false);
   const [isSyncingStrava, setIsSyncingStrava] = useState(false);
   const [isTestingGemini, setIsTestingGemini] = useState(false);
+  const [supabaseUrl, setSupabaseUrl] = useState('');
+  const [supabaseAnonKey, setSupabaseAnonKey] = useState('');
+  const [isCloudActive, setIsCloudActive] = useState(false);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+
+  useEffect(() => {
+    cloudSyncService.getConfig().then((cfg) => {
+      if (cfg) {
+        setSupabaseUrl(cfg.supabaseUrl);
+        setSupabaseAnonKey(cfg.supabaseAnonKey);
+        setIsCloudActive(true);
+      }
+    });
+  }, []);
+
+  const handleConnectCloud = async () => {
+    setIsSyncingCloud(true);
+    const res = await cloudSyncService.testConnection({ supabaseUrl, supabaseAnonKey });
+    if (!res.ok) {
+      setIsSyncingCloud(false);
+      showAlert('❌ Error en Nube Supabase', res.message);
+      return;
+    }
+    await cloudSyncService.saveConfig({ supabaseUrl, supabaseAnonKey });
+    setIsCloudActive(true);
+    // Si ya había datos en la nube, descargarlos; si no, subir los locales
+    const pulled = await syncFromCloud();
+    if (!pulled) {
+      await syncToCloud();
+    }
+    setIsSyncingCloud(false);
+    showAlert(
+      '✅ Nube Automática Activa',
+      pulled
+        ? 'Conectado y datos descargados de la nube. A partir de ahora todo se sincroniza automáticamente.'
+        : 'Conectado y tus datos locales se han subido a la nube. Ya puedes abrir este mismo enlace en el PC del trabajo o tu móvil.'
+    );
+  };
 
   const handleTestGemini = async () => {
     setIsTestingGemini(true);
@@ -284,6 +323,77 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.hint}>
               Si introduces tu token de Strava, importará tus sesiones reales (carreras, remo, bici). Si lo dejas vacío, cargará una sesión de prueba.
             </Text>
+          </View>
+        </View>
+
+        {/* NUBE AUTOMÁTICA (SUPABASE) */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Cloud size={18} color="#38BDF8" />
+            <Text style={styles.cardTitle}>
+              Nube Automática (Móvil ↔ PC Trabajo) {isCloudActive ? '🟢' : ''}
+            </Text>
+          </View>
+          <Text style={styles.hint}>
+            Conecta tu cuenta gratuita de Supabase para sincronizar automáticamente entrenamientos, marcas y chat entre tu ordenador y los móviles de Oscar y Sara.
+          </Text>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>SUPABASE URL:</Text>
+            <TextInput
+              style={styles.input}
+              value={supabaseUrl}
+              onChangeText={setSupabaseUrl}
+              placeholder="https://xxxx.supabase.co"
+              placeholderTextColor="#64748B"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>SUPABASE ANON KEY:</Text>
+            <TextInput
+              style={styles.input}
+              value={supabaseAnonKey}
+              onChangeText={setSupabaseAnonKey}
+              placeholder="eyJ... o sb_publishable_..."
+              placeholderTextColor="#64748B"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+            <TouchableOpacity
+              style={[styles.syncButton, isSyncingCloud && { opacity: 0.7 }]}
+              onPress={handleConnectCloud}
+              disabled={isSyncingCloud}
+            >
+              <Cloud size={14} color="#0F172A" />
+              <Text style={styles.syncButtonText}>
+                {isSyncingCloud ? 'Conectando...' : 'Conectar y Sincronizar'}
+              </Text>
+            </TouchableOpacity>
+            {isCloudActive && (
+              <>
+                <TouchableOpacity
+                  style={[styles.syncButton, { backgroundColor: '#38BDF8' }]}
+                  onPress={async () => {
+                    const ok = await syncToCloud();
+                    showAlert(ok ? '☁️ Subido' : '❌ Error', ok ? 'Datos subidos a la nube.' : 'No se pudo subir.');
+                  }}
+                >
+                  <Text style={styles.syncButtonText}>Subir a Nube</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.syncButton, { backgroundColor: '#10B981' }]}
+                  onPress={async () => {
+                    const ok = await syncFromCloud();
+                    showAlert(ok ? '☁️ Actualizado' : 'ℹ️ Sin datos', ok ? 'Datos descargados de la nube.' : 'No hay datos guardados aún en la nube.');
+                  }}
+                >
+                  <Text style={styles.syncButtonText}>Traer de Nube</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </View>
 

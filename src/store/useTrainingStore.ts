@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Workout, UserProfile, PersonalRecord, ChatMessage, WorkoutSet, StatEntry } from '../types/training';
+import { cloudSyncService } from '../services/cloudSyncService';
 
 export type AppUserId = 'oscar' | 'sara';
 
@@ -40,6 +41,8 @@ interface TrainingState {
   addStatEntry: (entry: StatEntry) => Promise<void>;
   deleteStatEntry: (id: string) => Promise<void>;
   clearActiveWorkout: () => void;
+  syncToCloud: () => Promise<boolean>;
+  syncFromCloud: () => Promise<boolean>;
 }
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -406,6 +409,9 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
         statEntries: savedStats ? JSON.parse(savedStats) : INITIAL_STAT_ENTRIES,
         isLoaded: true,
       });
+
+      // Sincronización automática desde la nube (Supabase) si está configurada
+      get().syncFromCloud().catch(() => {});
     } catch (e) {
       console.warn('Error loading user storage, using defaults:', e);
       set({
@@ -425,6 +431,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const updated = { ...get().profile, ...updates };
     set({ profile: updated });
     await AsyncStorage.setItem(keys.PROFILE, JSON.stringify(updated));
+    get().syncToCloud().catch(() => {});
   },
 
   setActiveWorkout: async (workout) => {
@@ -681,6 +688,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       chatChanged ? AsyncStorage.setItem(keys.CHAT, JSON.stringify(updatedChat)) : Promise.resolve(),
       statsChanged ? AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(newStatEntries)) : Promise.resolve(),
     ]);
+    get().syncToCloud().catch(() => {});
 
     return completedWorkout;
   },
@@ -690,6 +698,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const updated = [workout, ...get().workouts];
     set({ workouts: updated });
     await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updated));
+    get().syncToCloud().catch(() => {});
   },
 
   updateWorkout: async (workout) => {
@@ -699,6 +708,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       .sort((a, b) => b.scheduledDate.localeCompare(a.scheduledDate));
     set({ workouts: updated });
     await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updated));
+    get().syncToCloud().catch(() => {});
   },
 
   deleteWorkout: async (id) => {
@@ -706,6 +716,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const updated = get().workouts.filter((w) => w.id !== id);
     set({ workouts: updated });
     await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updated));
+    get().syncToCloud().catch(() => {});
   },
 
   logManualWorkout: async (workout) => {
@@ -787,6 +798,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       statsChanged ? AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(newStatEntries)) : Promise.resolve(),
       recordsChanged ? AsyncStorage.setItem(keys.RECORDS, JSON.stringify(currentRecords)) : Promise.resolve(),
     ]);
+    get().syncToCloud().catch(() => {});
   },
 
   addChatMessage: async (msg) => {
@@ -794,6 +806,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const updated = [...get().chatHistory, msg];
     set({ chatHistory: updated });
     await AsyncStorage.setItem(keys.CHAT, JSON.stringify(updated));
+    get().syncToCloud().catch(() => {});
   },
 
   addStatEntry: async (entry) => {
@@ -801,6 +814,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const updated = [entry, ...get().statEntries];
     set({ statEntries: updated });
     await AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(updated));
+    get().syncToCloud().catch(() => {});
   },
 
   deleteStatEntry: async (id) => {
@@ -808,11 +822,47 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const updated = get().statEntries.filter((e) => e.id !== id);
     set({ statEntries: updated });
     await AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(updated));
+    get().syncToCloud().catch(() => {});
   },
 
   clearActiveWorkout: () => {
     const keys = getStorageKeys(get().activeUserId);
     set({ activeWorkout: null });
     AsyncStorage.removeItem(keys.ACTIVE_WORKOUT);
+  },
+
+  syncToCloud: async () => {
+    const userId = get().activeUserId;
+    if (!userId) return false;
+    return cloudSyncService.pushUserData(userId, {
+      profile: get().profile,
+      workouts: get().workouts,
+      records: get().records,
+      chatHistory: get().chatHistory,
+      statEntries: get().statEntries,
+    });
+  },
+
+  syncFromCloud: async () => {
+    const userId = get().activeUserId;
+    if (!userId) return false;
+    const remote = await cloudSyncService.pullUserData(userId);
+    if (!remote) return false;
+    const keys = getStorageKeys(userId);
+    set({
+      profile: remote.profile || get().profile,
+      workouts: Array.isArray(remote.workouts) ? remote.workouts : get().workouts,
+      records: Array.isArray(remote.records) ? remote.records : get().records,
+      chatHistory: Array.isArray(remote.chatHistory) ? remote.chatHistory : get().chatHistory,
+      statEntries: Array.isArray(remote.statEntries) ? remote.statEntries : get().statEntries,
+    });
+    await Promise.all([
+      remote.profile ? AsyncStorage.setItem(keys.PROFILE, JSON.stringify(remote.profile)) : Promise.resolve(),
+      Array.isArray(remote.workouts) ? AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(remote.workouts)) : Promise.resolve(),
+      Array.isArray(remote.records) ? AsyncStorage.setItem(keys.RECORDS, JSON.stringify(remote.records)) : Promise.resolve(),
+      Array.isArray(remote.chatHistory) ? AsyncStorage.setItem(keys.CHAT, JSON.stringify(remote.chatHistory)) : Promise.resolve(),
+      Array.isArray(remote.statEntries) ? AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(remote.statEntries)) : Promise.resolve(),
+    ]);
+    return true;
   },
 }));
