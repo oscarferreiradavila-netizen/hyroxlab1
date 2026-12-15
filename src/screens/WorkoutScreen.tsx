@@ -62,7 +62,10 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [customExerciseName, setCustomExerciseName] = useState('');
   const [customWeight, setCustomWeight] = useState('');
   const [customReps, setCustomReps] = useState('');
-  const [customSetsList, setCustomSetsList] = useState<WorkoutSet[]>([]);
+  const [customBlocks, setCustomBlocks] = useState<{ id: string; title: string; rounds: number; sets: WorkoutSet[] }[]>([
+    { id: 'cb_0', title: 'Superserie A', rounds: 3, sets: [] },
+  ]);
+  const [activeBlockIdx, setActiveBlockIdx] = useState(0);
 
   // Temporizador Gym
   const [seconds, setSeconds] = useState(0);
@@ -168,7 +171,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     const w = customWeight ? parseFloat(customWeight.replace(',', '.')) : undefined;
     const r = customReps ? parseInt(customReps, 10) : undefined;
     const newSet: WorkoutSet = {
-      id: 'cs_' + Date.now() + '_' + customSetsList.length,
+      id: 'cs_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       exerciseName: customExerciseName.trim(),
       targetWeightKg: w,
       actualWeightKg: w,
@@ -176,21 +179,59 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
       actualReps: r,
       completed: false,
     };
-    setCustomSetsList([...customSetsList, newSet]);
+    setCustomBlocks((prev) =>
+      prev.map((blk, i) => (i === activeBlockIdx ? { ...blk, sets: [...blk.sets, newSet] } : blk))
+    );
     setCustomExerciseName('');
     setCustomWeight('');
     setCustomReps('');
   };
 
+  const handleAddSupersetBlock = () => {
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+    const letter = letters[customBlocks.length] || `${customBlocks.length + 1}`;
+    const nextIdx = customBlocks.length;
+    setCustomBlocks((prev) => [
+      ...prev,
+      { id: 'cb_' + Date.now(), title: `Superserie ${letter}`, rounds: 3, sets: [] },
+    ]);
+    setActiveBlockIdx(nextIdx);
+  };
+
+  const handleAdjustBlockRounds = (idx: number, delta: number) => {
+    setCustomBlocks((prev) =>
+      prev.map((blk, i) =>
+        i === idx ? { ...blk, rounds: Math.max(1, blk.rounds + delta) } : blk
+      )
+    );
+  };
+
   const handleStartCustomWorkout = async () => {
-    const setsToUse =
-      customSetsList.length > 0
-        ? customSetsList
+    const nonEmptyBlocks = customBlocks.filter((b) => b.sets.length > 0);
+    const blocksToUse =
+      nonEmptyBlocks.length > 0
+        ? nonEmptyBlocks.map((b) => ({
+            id: b.id,
+            blockType: 'intervals' as const,
+            title: `${b.title} (${b.rounds} rondas)`,
+            instructions: b.sets.length > 1
+              ? `Haz los ${b.sets.length} ejercicios seguidos como superserie. Completa ${b.rounds} rondas.`
+              : `Completa ${b.rounds} series / rondas.`,
+            rounds: b.rounds,
+            sets: b.sets,
+          }))
         : [
             {
-              id: 'cs_default',
-              exerciseName: customTitle.trim() || 'Entrenamiento Libre',
-              completed: false,
+              id: 'b_custom_1',
+              blockType: 'main' as const,
+              title: 'Mis Ejercicios',
+              sets: [
+                {
+                  id: 'cs_default',
+                  exerciseName: customTitle.trim() || 'Entrenamiento Libre',
+                  completed: false,
+                },
+              ],
             },
           ];
 
@@ -201,18 +242,12 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
       status: 'in_progress',
       scheduledDate: new Date().toISOString().split('T')[0],
       durationMin: 45,
-      blocks: [
-        {
-          id: 'b_custom_1',
-          blockType: 'main',
-          title: 'Mis Ejercicios',
-          sets: setsToUse,
-        },
-      ],
+      blocks: blocksToUse,
     };
     await setActiveWorkout(customWorkout);
     setShowCustomBuilder(false);
-    setCustomSetsList([]);
+    setCustomBlocks([{ id: 'cb_0', title: 'Superserie A', rounds: 3, sets: [] }]);
+    setActiveBlockIdx(0);
   };
 
   if (!activeWorkout) {
@@ -333,13 +368,81 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
               </View>
             )}
 
+            {/* SELECTOR DE SUPERSERIES / BLOQUES */}
+            <Text style={styles.notesLabel}>SUPERSERIES / RONDAS (AGRUPA VARIOS EJERCICIOS):</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              {customBlocks.map((blk, idx) => (
+                <TouchableOpacity
+                  key={blk.id}
+                  style={{
+                    backgroundColor: activeBlockIdx === idx ? '#F59E0B' : '#1E293B',
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: activeBlockIdx === idx ? '#F59E0B' : '#334155',
+                  }}
+                  onPress={() => setActiveBlockIdx(idx)}
+                >
+                  <Text
+                    style={{
+                      color: activeBlockIdx === idx ? '#0F172A' : '#CBD5E1',
+                      fontWeight: '800',
+                      fontSize: 12,
+                    }}
+                  >
+                    {blk.title} ({blk.sets.length} ej • {blk.rounds}r)
+                  </Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity
+                style={{
+                  backgroundColor: '#10B981',
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+                onPress={handleAddSupersetBlock}
+              >
+                <Plus size={14} color="#0F172A" />
+                <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12 }}>
+                  Nueva Superserie
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <View style={styles.blockContainer}>
-              <Text style={[styles.blockTitle, { marginBottom: 10 }]}>Añadir Ejercicios</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <Text style={styles.blockTitle}>
+                  Añadir a {customBlocks[activeBlockIdx]?.title}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ color: '#94A3B8', fontSize: 11, fontWeight: '800' }}>RONDAS:</Text>
+                  <TouchableOpacity
+                    style={styles.adjustButtonSmall}
+                    onPress={() => handleAdjustBlockRounds(activeBlockIdx, -1)}
+                  >
+                    <Minus size={14} color="#F8FAFC" />
+                  </TouchableOpacity>
+                  <Text style={{ color: '#F59E0B', fontWeight: '900', fontSize: 15, minWidth: 18, textAlign: 'center' }}>
+                    {customBlocks[activeBlockIdx]?.rounds || 1}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.adjustButtonSmall}
+                    onPress={() => handleAdjustBlockRounds(activeBlockIdx, +1)}
+                  >
+                    <Plus size={14} color="#F8FAFC" />
+                  </TouchableOpacity>
+                </View>
+              </View>
               <TextInput
                 style={[styles.notesInput, { minHeight: 42, marginBottom: 8 }]}
                 value={customExerciseName}
                 onChangeText={setCustomExerciseName}
-                placeholder="Nombre (ej: Sentadilla, Remo 2000m, Bici...)"
+                placeholder="Nombre (ej: Press Banca, Remo, Sentadilla...)"
                 placeholderTextColor="#64748B"
               />
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
@@ -365,23 +468,27 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                 onPress={handleAddCustomExercise}
               >
                 <Plus size={18} color="#0F172A" />
-                <Text style={styles.goBackButtonText}>AÑADIR EJERCICIO</Text>
+                <Text style={styles.goBackButtonText}>
+                  AÑADIR A {customBlocks[activeBlockIdx]?.title.toUpperCase()}
+                </Text>
               </TouchableOpacity>
             </View>
 
-            {customSetsList.length > 0 && (
-              <View style={styles.blockContainer}>
-                <Text style={[styles.blockTitle, { marginBottom: 8 }]}>
-                  Lista ({customSetsList.length})
-                </Text>
-                {customSetsList.map((cs, i) => (
-                  <Text key={cs.id} style={{ color: '#E2E8F0', fontSize: 14, marginBottom: 4 }}>
-                    • {cs.exerciseName}
-                    {cs.targetWeightKg ? ` — ${cs.targetWeightKg} kg` : ''}
-                    {cs.targetReps ? ` × ${cs.targetReps} reps` : ''}
+            {customBlocks.map((blk) =>
+              blk.sets.length > 0 ? (
+                <View key={blk.id} style={styles.blockContainer}>
+                  <Text style={[styles.blockTitle, { marginBottom: 8, color: '#F59E0B' }]}>
+                    {blk.title} — {blk.rounds} RONDAS ({blk.sets.length} ejercicios)
                   </Text>
-                ))}
-              </View>
+                  {blk.sets.map((cs) => (
+                    <Text key={cs.id} style={{ color: '#E2E8F0', fontSize: 14, marginBottom: 4 }}>
+                      • {cs.exerciseName}
+                      {cs.targetWeightKg ? ` — ${cs.targetWeightKg} kg` : ''}
+                      {cs.targetReps ? ` × ${cs.targetReps} reps` : ''}
+                    </Text>
+                  ))}
+                </View>
+              ) : null
             )}
 
             <TouchableOpacity
@@ -501,7 +608,9 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
         {activeWorkout.blocks.map((block, bIdx) => (
           <View key={block.id || bIdx} style={styles.blockContainer}>
             <View style={styles.blockHeader}>
-              <Text style={styles.blockTitleBadge}>{block.blockType.toUpperCase()}</Text>
+              <Text style={styles.blockTitleBadge}>
+                {block.rounds && block.rounds > 1 ? `${block.rounds} RONDAS` : block.blockType.toUpperCase()}
+              </Text>
               <Text style={styles.blockTitle}>{block.title}</Text>
             </View>
 
