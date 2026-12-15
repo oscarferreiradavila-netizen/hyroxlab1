@@ -56,14 +56,24 @@ const PRESETS: Record<StatCategory, string[]> = {
   swimming: ['100m Crol', '200m Crol', '400m Crol', '750m Crol', '1.000m Crol', '1.500m Crol'],
   running: ['400m Serie', '1 km', '5 km', '10 km', 'Media Maratón (21.1 km)', 'Maratón (42.2 km)'],
   hyrox: [
+    'Hyrox Completo (Total)',
+    'Carrera Km 1',
     'SkiErg 1.000m',
+    'Carrera Km 2',
     'Sled Push 50m',
+    'Carrera Km 3',
     'Sled Pull 50m',
+    'Carrera Km 4',
     'Burpee Broad Jump 80m',
+    'Carrera Km 5',
     'Remo 1.000m',
+    'Carrera Km 6',
     'Farmers Carry 200m',
+    'Carrera Km 7',
     'Sandbag Lunges 100m',
+    'Carrera Km 8',
     'Wall Balls 100',
+    'Roxzone',
   ],
   sports: [
     'Surf',
@@ -75,6 +85,26 @@ const PRESETS: Record<StatCategory, string[]> = {
     'Paddle Surf (SUP)',
   ],
 };
+
+const HYROX_RACE_SPLITS: { name: string; shortLabel: string; kind: 'run' | 'station' | 'roxzone'; distanceM?: number }[] = [
+  { name: 'Carrera Km 1', shortLabel: '🏃 Km 1', kind: 'run', distanceM: 1000 },
+  { name: 'SkiErg 1.000m', shortLabel: '1. SkiErg 1.000m', kind: 'station', distanceM: 1000 },
+  { name: 'Carrera Km 2', shortLabel: '🏃 Km 2', kind: 'run', distanceM: 1000 },
+  { name: 'Sled Push 50m', shortLabel: '2. Sled Push 50m', kind: 'station', distanceM: 50 },
+  { name: 'Carrera Km 3', shortLabel: '🏃 Km 3', kind: 'run', distanceM: 1000 },
+  { name: 'Sled Pull 50m', shortLabel: '3. Sled Pull 50m', kind: 'station', distanceM: 50 },
+  { name: 'Carrera Km 4', shortLabel: '🏃 Km 4', kind: 'run', distanceM: 1000 },
+  { name: 'Burpee Broad Jump 80m', shortLabel: '4. Burpee Broad Jump 80m', kind: 'station', distanceM: 80 },
+  { name: 'Carrera Km 5', shortLabel: '🏃 Km 5', kind: 'run', distanceM: 1000 },
+  { name: 'Remo 1.000m', shortLabel: '5. Remo 1.000m', kind: 'station', distanceM: 1000 },
+  { name: 'Carrera Km 6', shortLabel: '🏃 Km 6', kind: 'run', distanceM: 1000 },
+  { name: 'Farmers Carry 200m', shortLabel: '6. Farmers Carry 200m', kind: 'station', distanceM: 200 },
+  { name: 'Carrera Km 7', shortLabel: '🏃 Km 7', kind: 'run', distanceM: 1000 },
+  { name: 'Sandbag Lunges 100m', shortLabel: '7. Sandbag Lunges 100m', kind: 'station', distanceM: 100 },
+  { name: 'Carrera Km 8', shortLabel: '🏃 Km 8', kind: 'run', distanceM: 1000 },
+  { name: 'Wall Balls 100', shortLabel: '8. Wall Balls 100', kind: 'station' },
+  { name: 'Roxzone', shortLabel: '⏱️ Roxzone (Total transiciones)', kind: 'roxzone' },
+];
 
 function formatTime(sec?: number): string {
   if (!sec || sec <= 0) return '-';
@@ -96,9 +126,15 @@ function formatShortDate(isoDate: string): string {
 }
 
 export const StatsScreen: React.FC = () => {
-  const { profile, records, workouts, statEntries, addStatEntry, deleteStatEntry, updateProfile } = useTrainingStore();
+  const { profile, records, workouts, statEntries, addStatEntry, addStatEntries, deleteStatEntry, updateProfile } = useTrainingStore();
   const [activeTab, setActiveTab] = useState<StatsTab>('overview');
   const [selectedChartName, setSelectedChartName] = useState<string>('');
+
+  // Estado para Carrera / Simulación Hyrox Completa (8 Km + 8 Estaciones)
+  const [hyroxFormMode, setHyroxFormMode] = useState<'race' | 'single'>('race');
+  const [hyroxDateInput, setHyroxDateInput] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [hyroxRaceLabel, setHyroxRaceLabel] = useState<string>('');
+  const [hyroxSplits, setHyroxSplits] = useState<Record<string, { min: string; sec: string }>>({});
 
   // Formulario de nueva marca
   const [nameInput, setNameInput] = useState('');
@@ -188,6 +224,91 @@ export const StatsScreen: React.FC = () => {
     }
     resetForm();
     showAlert('¡Marca Registrada!', `Se ha guardado "${newEntry.name}" en tus estadísticas.`);
+  };
+
+  const updateHyroxSplit = (splitName: string, field: 'min' | 'sec', value: string) => {
+    const digitsOnly = value.replace(/[^0-9]/g, '');
+    setHyroxSplits((prev) => ({
+      ...prev,
+      [splitName]: {
+        min: field === 'min' ? digitsOnly : prev[splitName]?.min || '',
+        sec: field === 'sec' ? digitsOnly : prev[splitName]?.sec || '',
+      },
+    }));
+  };
+
+  const getSplitSeconds = (splitName: string): number => {
+    const val = hyroxSplits[splitName];
+    if (!val) return 0;
+    const m = parseInt(val.min, 10) || 0;
+    const s = parseInt(val.sec, 10) || 0;
+    return m * 60 + s;
+  };
+
+  const handleSaveHyroxRace = async () => {
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(hyroxDateInput.trim())
+      ? hyroxDateInput.trim()
+      : new Date().toISOString().split('T')[0];
+    const tag = hyroxRaceLabel.trim();
+    const baseId = Date.now();
+
+    const entriesToAdd: StatEntry[] = [];
+    let totalRunSec = 0;
+    let totalStationsSec = 0;
+    let totalRoxzoneSec = 0;
+
+    HYROX_RACE_SPLITS.forEach((sp, idx) => {
+      const sec = getSplitSeconds(sp.name);
+      if (sec <= 0) return;
+      if (sp.kind === 'run') totalRunSec += sec;
+      else if (sp.kind === 'station') totalStationsSec += sec;
+      else totalRoxzoneSec += sec;
+
+      entriesToAdd.push({
+        id: `hyx_${baseId}_${idx}`,
+        category: 'hyrox',
+        name: sp.name,
+        distanceM: sp.distanceM,
+        durationSec: sec,
+        notes: tag || undefined,
+        date: validDate,
+      });
+    });
+
+    if (entriesToAdd.length === 0) {
+      showAlert('Sin tiempos', 'Introduce al menos el tiempo de un km o una estación.');
+      return;
+    }
+
+    const grandTotalSec = totalRunSec + totalStationsSec + totalRoxzoneSec;
+    if (entriesToAdd.length >= 2 && grandTotalSec > 0) {
+      const summaryParts: string[] = [];
+      if (tag) summaryParts.push(tag);
+      if (totalRunSec > 0) summaryParts.push(`8km: ${formatTime(totalRunSec)}`);
+      if (totalStationsSec > 0) summaryParts.push(`Estaciones: ${formatTime(totalStationsSec)}`);
+      if (totalRoxzoneSec > 0) summaryParts.push(`Roxzone: ${formatTime(totalRoxzoneSec)}`);
+      entriesToAdd.unshift({
+        id: `hyx_${baseId}_total`,
+        category: 'hyrox',
+        name: 'Hyrox Completo (Total)',
+        durationSec: grandTotalSec,
+        notes: summaryParts.join(' • ') || undefined,
+        date: validDate,
+      });
+    }
+
+    await addStatEntries(entriesToAdd);
+    setHyroxSplits({});
+    setHyroxRaceLabel('');
+    if (entriesToAdd.length >= 2) {
+      setSelectedChartName('Hyrox Completo (Total)');
+    } else {
+      setSelectedChartName(entriesToAdd[0].name);
+    }
+    showAlert(
+      '¡Hyrox Registrado!',
+      `Se han guardado ${entriesToAdd.length} marcas (${formatTime(grandTotalSec)} total). Ya puedes ver tu mejora por estación y por km en los gráficos.`
+    );
   };
 
   const renderCategoryContent = (cat: StatCategory) => {
@@ -364,7 +485,253 @@ export const StatsScreen: React.FC = () => {
           </View>
         )}
 
+        {/* RESUMEN DE PROGRESO HYROX (PR vs ÚLTIMO) */}
+        {cat === 'hyrox' && entries.length > 0 && (() => {
+          const orderedNames = [
+            'Hyrox Completo (Total)',
+            ...HYROX_RACE_SPLITS.map((s) => s.name),
+          ];
+          const extraNames = uniqueNames.filter((n) => !orderedNames.includes(n));
+          const rows = [...orderedNames, ...extraNames]
+            .map((name) => {
+              const items = entries
+                .filter((e) => e.name === name && e.durationSec && e.durationSec > 0)
+                .sort((a, b) => b.date.localeCompare(a.date));
+              if (items.length === 0) return null;
+              const latest = items[0].durationSec!;
+              const best = Math.min(...items.map((i) => i.durationSec!));
+              const prev = items.length >= 2 ? items[1].durationSec! : null;
+              const diff = prev !== null ? latest - prev : null;
+              return { name, latest, best, diff, count: items.length };
+            })
+            .filter(Boolean) as { name: string; latest: number; best: number; diff: number | null; count: number }[];
+
+          if (rows.length === 0) return null;
+          return (
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionTitleRow}>
+                <Zap size={18} color="#F59E0B" />
+                <Text style={styles.sectionTitle}>PROGRESO HYROX (ÚLTIMO VS MEJOR)</Text>
+              </View>
+              <Text style={[styles.presetsLabel, { marginBottom: 10 }]}>
+                Toca cualquier estación o km para ver su gráfico de evolución arriba:
+              </Text>
+              <View style={styles.hyroxSummaryHeader}>
+                <Text style={[styles.hyroxColHead, { flex: 1.7 }]}>ESTACIÓN / KM</Text>
+                <Text style={[styles.hyroxColHead, { flex: 0.7, textAlign: 'right' }]}>ÚLTIMO</Text>
+                <Text style={[styles.hyroxColHead, { flex: 0.7, textAlign: 'right' }]}>MEJOR</Text>
+                <Text style={[styles.hyroxColHead, { flex: 0.7, textAlign: 'right' }]}>Δ</Text>
+              </View>
+              {rows.map((r) => {
+                const isSelected = activeChartName === r.name;
+                const isTotal = r.name === 'Hyrox Completo (Total)';
+                const diffText =
+                  r.diff === null
+                    ? '—'
+                    : r.diff === 0
+                    ? '='
+                    : r.diff < 0
+                    ? `-${formatTime(Math.abs(r.diff))}`
+                    : `+${formatTime(r.diff)}`;
+                const diffColor =
+                  r.diff === null || r.diff === 0
+                    ? '#64748B'
+                    : r.diff < 0
+                    ? '#10B981'
+                    : '#F97316';
+                return (
+                  <TouchableOpacity
+                    key={r.name}
+                    style={[
+                      styles.hyroxSummaryRow,
+                      isTotal && styles.hyroxSummaryRowTotal,
+                      isSelected && styles.hyroxSummaryRowSelected,
+                    ]}
+                    onPress={() => setSelectedChartName(r.name)}
+                  >
+                    <Text
+                      style={[
+                        styles.hyroxSummaryName,
+                        isTotal && { color: '#F59E0B', fontWeight: '900' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {r.name}
+                    </Text>
+                    <Text style={styles.hyroxSummaryTime}>{formatTime(r.latest)}</Text>
+                    <Text style={[styles.hyroxSummaryTime, { color: '#38BDF8', fontWeight: '800' }]}>
+                      {formatTime(r.best)}
+                    </Text>
+                    <Text style={[styles.hyroxSummaryDiff, { color: diffColor }]}>
+                      {diffText}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          );
+        })()}
+
+        {/* SELECTOR MODO HYROX: CARRERA COMPLETA vs ESTACIÓN SUELTA */}
+        {cat === 'hyrox' && (
+          <View style={styles.hyroxModeToggleRow}>
+            <TouchableOpacity
+              style={[
+                styles.hyroxModeBtn,
+                hyroxFormMode === 'race' && styles.hyroxModeBtnActive,
+              ]}
+              onPress={() => setHyroxFormMode('race')}
+            >
+              <Text
+                style={[
+                  styles.hyroxModeBtnText,
+                  hyroxFormMode === 'race' && styles.hyroxModeBtnTextActive,
+                ]}
+              >
+                🏁 Carrera Completa (8 Km + 8 Est.)
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.hyroxModeBtn,
+                hyroxFormMode === 'single' && styles.hyroxModeBtnActive,
+              ]}
+              onPress={() => setHyroxFormMode('single')}
+            >
+              <Text
+                style={[
+                  styles.hyroxModeBtnText,
+                  hyroxFormMode === 'single' && styles.hyroxModeBtnTextActive,
+                ]}
+              >
+                ⏱️ Estación o Km suelto
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* FORMULARIO COMPLETO DE HYROX (8 KM + 8 ESTACIONES + ROXZONE) */}
+        {cat === 'hyrox' && hyroxFormMode === 'race' && (() => {
+          let totalRun = 0;
+          let totalStations = 0;
+          let totalRox = 0;
+          HYROX_RACE_SPLITS.forEach((sp) => {
+            const sec = getSplitSeconds(sp.name);
+            if (sp.kind === 'run') totalRun += sec;
+            else if (sp.kind === 'station') totalStations += sec;
+            else totalRox += sec;
+          });
+          const grandTotal = totalRun + totalStations + totalRox;
+
+          return (
+            <View style={styles.sectionCard}>
+              <Text style={styles.formTitle}>REGISTRAR HYROX COMPLETO (TIEMPO POR KM Y ESTACIÓN)</Text>
+              <Text style={[styles.presetsLabel, { marginBottom: 12 }]}>
+                Rellena los parciales que tengas (min : seg). Cada km y cada estación se guardará por separado para ver tu evolución exacta.
+              </Text>
+
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>FECHA (AAAA-MM-DD)</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={hyroxDateInput}
+                    onChangeText={setHyroxDateInput}
+                    placeholder="2026-12-15"
+                    placeholderTextColor="#64748B"
+                  />
+                </View>
+                <View style={{ flex: 1.4 }}>
+                  <Text style={styles.inputLabel}>EVENTO / NOTA (OPCIONAL)</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={hyroxRaceLabel}
+                    onChangeText={setHyroxRaceLabel}
+                    placeholder="Ej: Hyrox Madrid, Simulación..."
+                    placeholderTextColor="#64748B"
+                  />
+                </View>
+              </View>
+
+              {HYROX_RACE_SPLITS.map((sp) => {
+                const val = hyroxSplits[sp.name] || { min: '', sec: '' };
+                const isRun = sp.kind === 'run';
+                const isRox = sp.kind === 'roxzone';
+                return (
+                  <View
+                    key={sp.name}
+                    style={[
+                      styles.hyroxSplitRow,
+                      isRun && styles.hyroxSplitRowRun,
+                      isRox && styles.hyroxSplitRowRox,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.hyroxSplitLabel,
+                        isRun && { color: '#38BDF8' },
+                        isRox && { color: '#94A3B8' },
+                      ]}
+                    >
+                      {sp.shortLabel}
+                    </Text>
+                    <View style={styles.hyroxSplitTimeBox}>
+                      <TextInput
+                        style={styles.hyroxSplitInput}
+                        value={val.min}
+                        onChangeText={(t) => updateHyroxSplit(sp.name, 'min', t)}
+                        keyboardType="numeric"
+                        placeholder="min"
+                        placeholderTextColor="#475569"
+                        maxLength={2}
+                      />
+                      <Text style={styles.timeColon}>:</Text>
+                      <TextInput
+                        style={styles.hyroxSplitInput}
+                        value={val.sec}
+                        onChangeText={(t) => updateHyroxSplit(sp.name, 'sec', t)}
+                        keyboardType="numeric"
+                        placeholder="seg"
+                        placeholderTextColor="#475569"
+                        maxLength={2}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+
+              {/* TOTALES EN VIVO */}
+              <View style={styles.hyroxTotalsBox}>
+                <View style={styles.hyroxTotalCol}>
+                  <Text style={styles.hyroxTotalLabel}>CARRERA (8 KM)</Text>
+                  <Text style={[styles.hyroxTotalVal, { color: '#38BDF8' }]}>
+                    {totalRun > 0 ? formatTime(totalRun) : '—'}
+                  </Text>
+                </View>
+                <View style={styles.hyroxTotalCol}>
+                  <Text style={styles.hyroxTotalLabel}>ESTACIONES</Text>
+                  <Text style={[styles.hyroxTotalVal, { color: '#10B981' }]}>
+                    {totalStations > 0 ? formatTime(totalStations) : '—'}
+                  </Text>
+                </View>
+                <View style={styles.hyroxTotalCol}>
+                  <Text style={styles.hyroxTotalLabel}>TOTAL HYROX</Text>
+                  <Text style={[styles.hyroxTotalVal, { color: '#F59E0B' }]}>
+                    {grandTotal > 0 ? formatTime(grandTotal) : '—'}
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity style={styles.addStatButton} onPress={handleSaveHyroxRace}>
+                <Plus size={18} color="#0F172A" />
+                <Text style={styles.addStatButtonText}>GUARDAR HYROX COMPLETO</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        })()}
+
         {/* FORMULARIO PARA AÑADIR MARCA */}
+        {(cat !== 'hyrox' || hyroxFormMode === 'single') && (
         <View style={styles.sectionCard}>
           <Text style={styles.formTitle}>
             {cat === 'strength' && 'REGISTRAR PESO Y REPS (FUERZA)'}
@@ -519,6 +886,7 @@ export const StatsScreen: React.FC = () => {
             <Text style={styles.addStatButtonText}>GUARDAR MARCA</Text>
           </TouchableOpacity>
         </View>
+        )}
 
         {/* LISTADO DE MARCAS REGISTRADAS */}
         <View style={styles.sectionCard}>
@@ -1180,5 +1548,155 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
     color: '#F59E0B',
+  },
+  hyroxModeToggleRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 14,
+  },
+  hyroxModeBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#1E293B',
+    borderWidth: 1.5,
+    borderColor: '#334155',
+    alignItems: 'center',
+  },
+  hyroxModeBtnActive: {
+    backgroundColor: 'rgba(245, 158, 11, 0.18)',
+    borderColor: '#F59E0B',
+  },
+  hyroxModeBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
+  hyroxModeBtnTextActive: {
+    color: '#F59E0B',
+    fontWeight: '900',
+  },
+  hyroxSplitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 6,
+    borderLeftWidth: 3,
+    borderLeftColor: '#10B981',
+  },
+  hyroxSplitRowRun: {
+    borderLeftColor: '#38BDF8',
+    backgroundColor: '#131E32',
+  },
+  hyroxSplitRowRox: {
+    borderLeftColor: '#64748B',
+    marginTop: 6,
+  },
+  hyroxSplitLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#F1F5F9',
+    marginRight: 8,
+  },
+  hyroxSplitTimeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  hyroxSplitInput: {
+    width: 48,
+    backgroundColor: '#1E293B',
+    color: '#F8FAFC',
+    fontSize: 14,
+    fontWeight: '800',
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+    textAlign: 'center',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  hyroxTotalsBox: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: '#0F172A',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 10,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  hyroxTotalCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  hyroxTotalLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#64748B',
+    marginBottom: 3,
+  },
+  hyroxTotalVal: {
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  hyroxSummaryHeader: {
+    flexDirection: 'row',
+    paddingHorizontal: 10,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#334155',
+    marginBottom: 6,
+  },
+  hyroxColHead: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#64748B',
+  },
+  hyroxSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: '#0F172A',
+    marginBottom: 5,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  hyroxSummaryRowTotal: {
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+  },
+  hyroxSummaryRowSelected: {
+    borderColor: '#38BDF8',
+  },
+  hyroxSummaryName: {
+    flex: 1.7,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#E2E8F0',
+    paddingRight: 6,
+  },
+  hyroxSummaryTime: {
+    flex: 0.7,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#CBD5E1',
+    textAlign: 'right',
+  },
+  hyroxSummaryDiff: {
+    flex: 0.7,
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'right',
   },
 });

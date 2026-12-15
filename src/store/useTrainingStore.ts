@@ -39,6 +39,7 @@ interface TrainingState {
   deleteWorkout: (id: string) => Promise<void>;
   addChatMessage: (msg: ChatMessage) => Promise<void>;
   addStatEntry: (entry: StatEntry) => Promise<void>;
+  addStatEntries: (entries: StatEntry[]) => Promise<void>;
   deleteStatEntry: (id: string) => Promise<void>;
   clearActiveWorkout: () => void;
   syncToCloud: () => Promise<boolean>;
@@ -814,6 +815,15 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
   addStatEntry: async (entry) => {
     const keys = getStorageKeys(get().activeUserId);
     const updated = [entry, ...get().statEntries];
+    set({ statEntries: updated });
+    await AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(updated));
+    get().syncToCloud().catch(() => {});
+  },
+
+  addStatEntries: async (entries) => {
+    if (entries.length === 0) return;
+    const keys = getStorageKeys(get().activeUserId);
+    const updated = [...entries, ...get().statEntries];
     set({ statEntries: updated });
     await AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(updated));
     get().syncToCloud().catch(() => {});
