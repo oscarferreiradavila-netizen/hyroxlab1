@@ -18,7 +18,7 @@ const CLOUD_CONFIG_KEY = '@hyroxlab_cloud_config';
 const TABLE_NAME = 'hyroxlab_sync';
 
 function cleanUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '');
+  return url.trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
 }
 
 function getHeaders(anonKey: string): Record<string, string> {
