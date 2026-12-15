@@ -136,6 +136,12 @@ export const StatsScreen: React.FC = () => {
   const [hyroxRaceLabel, setHyroxRaceLabel] = useState<string>('');
   const [hyroxSplits, setHyroxSplits] = useState<Record<string, { min: string; sec: string; alt?: string }>>({});
 
+  // Estado para calculadora de FC Máxima por edad y Zonas de FC
+  const [ageInput, setAgeInput] = useState<string>(profile.age ? String(profile.age) : '');
+  const [restingHrInput, setRestingHrInput] = useState<string>(String(profile.restingHr || 58));
+  const [hrFormula, setHrFormula] = useState<'tanaka' | 'fox'>('tanaka');
+  const [hrZoneMethod, setHrZoneMethod] = useState<'karvonen' | 'percent'>('karvonen');
+
   // Formulario de nueva marca
   const [nameInput, setNameInput] = useState('');
   const [weightInput, setWeightInput] = useState('');
@@ -1132,6 +1138,173 @@ export const StatsScreen: React.FC = () => {
               </View>
             </View>
 
+            {/* FC MÁXIMA POR EDAD Y ZONAS DE FRECUENCIA CARDÍACA (Z1-Z5) */}
+            {(() => {
+              const parsedAge = parseInt(ageInput, 10);
+              const hasValidAge = !isNaN(parsedAge) && parsedAge >= 12 && parsedAge <= 100;
+              const parsedRest = parseInt(restingHrInput, 10);
+              const restHr = !isNaN(parsedRest) && parsedRest >= 30 && parsedRest <= 120 ? parsedRest : profile.restingHr || 58;
+
+              const computedMaxHr = hasValidAge
+                ? hrFormula === 'tanaka'
+                  ? Math.round(208 - 0.7 * parsedAge)
+                  : 220 - parsedAge
+                : profile.maxHr || 185;
+
+              const hrReserve = Math.max(40, computedMaxHr - restHr);
+              const calcBpm = (pct: number) =>
+                hrZoneMethod === 'karvonen'
+                  ? Math.round(restHr + hrReserve * pct)
+                  : Math.round(computedMaxHr * pct);
+
+              const zones = [
+                { zone: 'Z1', name: 'Recuperación', range: '50–60%', min: calcBpm(0.5), max: calcBpm(0.6), color: '#94A3B8', widthPct: '25%' },
+                { zone: 'Z2', name: 'Aeróbico Base', range: '60–70%', min: calcBpm(0.6), max: calcBpm(0.7), color: '#38BDF8', widthPct: '45%' },
+                { zone: 'Z3', name: 'Tempo / Ritmo', range: '70–80%', min: calcBpm(0.7), max: calcBpm(0.8), color: '#10B981', widthPct: '65%' },
+                { zone: 'Z4', name: 'Umbral', range: '80–90%', min: calcBpm(0.8), max: calcBpm(0.9), color: '#F59E0B', widthPct: '82%' },
+                { zone: 'Z5', name: 'VO2 Máx', range: '90–100%', min: calcBpm(0.9), max: computedMaxHr, color: '#EF4444', widthPct: '100%' },
+              ];
+
+              const handleSaveHrProfile = async () => {
+                const updates: Partial<typeof profile> = {
+                  restingHr: restHr,
+                  maxHr: computedMaxHr,
+                };
+                if (hasValidAge) updates.age = parsedAge;
+                await updateProfile(updates);
+                showAlert(
+                  '✅ Zonas de FC Guardadas',
+                  `FC Máx: ${computedMaxHr} bpm • FC Reposo: ${restHr} bpm${hasValidAge ? ` • Edad: ${parsedAge} años` : ''}. Sincronizado con tu perfil y el entrenador IA.`
+                );
+              };
+
+              return (
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionTitleRow}>
+                    <Heart size={18} color="#EF4444" />
+                    <Text style={styles.sectionTitle}>FC MÁXIMA (POR EDAD) Y ZONAS DE FC</Text>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.inputLabel}>EDAD (AÑOS)</Text>
+                      <TextInput
+                        style={styles.numInput}
+                        value={ageInput}
+                        onChangeText={(t) => setAgeInput(t.replace(/[^0-9]/g, ''))}
+                        keyboardType="numeric"
+                        placeholder="Ej: 35"
+                        placeholderTextColor="#64748B"
+                        maxLength={3}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.inputLabel}>FC REPOSO (BPM)</Text>
+                      <TextInput
+                        style={styles.numInput}
+                        value={restingHrInput}
+                        onChangeText={(t) => setRestingHrInput(t.replace(/[^0-9]/g, ''))}
+                        keyboardType="numeric"
+                        placeholder="Ej: 56"
+                        placeholderTextColor="#64748B"
+                        maxLength={3}
+                      />
+                    </View>
+                  </View>
+
+                  {/* Selector de fórmula de FC Máxima */}
+                  <View style={styles.hyroxModeToggleRow}>
+                    <TouchableOpacity
+                      style={[styles.hrPillBtn, hrFormula === 'tanaka' && styles.hrPillBtnActive]}
+                      onPress={() => setHrFormula('tanaka')}
+                    >
+                      <Text style={[styles.hrPillText, hrFormula === 'tanaka' && styles.hrPillTextActive]}>
+                        Tanaka: 208 − 0.7 × edad
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.hrPillBtn, hrFormula === 'fox' && styles.hrPillBtnActive]}
+                      onPress={() => setHrFormula('fox')}
+                    >
+                      <Text style={[styles.hrPillText, hrFormula === 'fox' && styles.hrPillTextActive]}>
+                        Clásica: 220 − edad
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Resultado de la fórmula */}
+                  <View style={styles.hrResultBox}>
+                    <View>
+                      <Text style={styles.hrResultLabel}>FC MÁXIMA {hasValidAge ? 'ESTIMADA' : 'DE TU PERFIL'}</Text>
+                      <Text style={styles.hrFormulaText}>
+                        {hasValidAge
+                          ? hrFormula === 'tanaka'
+                            ? `208 − (0.7 × ${parsedAge}) = ${computedMaxHr} bpm`
+                            : `220 − ${parsedAge} = ${computedMaxHr} bpm`
+                          : 'Introduce tu edad arriba para calcularla'}
+                      </Text>
+                    </View>
+                    <Text style={styles.hrResultValue}>{computedMaxHr} bpm</Text>
+                  </View>
+
+                  {/* Método de cálculo de zonas */}
+                  <View style={[styles.hyroxModeToggleRow, { marginTop: 4, marginBottom: 10 }]}>
+                    <TouchableOpacity
+                      style={[styles.hrPillBtn, hrZoneMethod === 'karvonen' && styles.hrPillBtnActiveBlue]}
+                      onPress={() => setHrZoneMethod('karvonen')}
+                    >
+                      <Text style={[styles.hrPillText, hrZoneMethod === 'karvonen' && styles.hrPillTextActiveBlue]}>
+                        Karvonen (FC Reposo)
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.hrPillBtn, hrZoneMethod === 'percent' && styles.hrPillBtnActiveBlue]}
+                      onPress={() => setHrZoneMethod('percent')}
+                    >
+                      <Text style={[styles.hrPillText, hrZoneMethod === 'percent' && styles.hrPillTextActiveBlue]}>
+                        % de FC Máxima
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Lista Z1 - Z5 */}
+                  <View style={{ gap: 7, marginBottom: 12 }}>
+                    {zones.map((z) => (
+                      <View key={z.zone} style={styles.hrZoneRow}>
+                        <View style={[styles.hrZoneBadge, { backgroundColor: z.color }]}>
+                          <Text style={styles.hrZoneBadgeText}>{z.zone}</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <Text style={styles.hrZoneName}>
+                              {z.name} <Text style={styles.hrZonePct}>({z.range})</Text>
+                            </Text>
+                            <Text style={[styles.hrZoneBpm, { color: z.color }]}>
+                              {z.min} – {z.max} bpm
+                            </Text>
+                          </View>
+                          <View style={styles.hrBarTrack}>
+                            <View style={[styles.hrBarFill, { backgroundColor: z.color, width: z.widthPct as any }]} />
+                          </View>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+
+                  <Text style={styles.hrFootnote}>
+                    {hrZoneMethod === 'karvonen'
+                      ? `Fórmula Karvonen: FC Reposo (${restHr}) + % × (${computedMaxHr} − ${restHr})`
+                      : `Fórmula directa: % × FC Máxima (${computedMaxHr} bpm)`}
+                  </Text>
+
+                  <TouchableOpacity style={[styles.addStatButton, { marginTop: 10 }]} onPress={handleSaveHrProfile}>
+                    <Heart size={16} color="#0F172A" />
+                    <Text style={styles.addStatButtonText}>GUARDAR EDAD Y FC EN MI PERFIL</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })()}
+
             {/* RÉCORDS PERSONALES (PR) AUTOMÁTICOS */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionTitleRow}>
@@ -1742,5 +1915,113 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
     textAlign: 'right',
+  },
+  hrPillBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 9,
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: '#334155',
+    alignItems: 'center',
+  },
+  hrPillBtnActive: {
+    backgroundColor: 'rgba(239, 68, 68, 0.16)',
+    borderColor: '#EF4444',
+  },
+  hrPillBtnActiveBlue: {
+    backgroundColor: 'rgba(56, 189, 248, 0.16)',
+    borderColor: '#38BDF8',
+  },
+  hrPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
+  hrPillTextActive: {
+    color: '#FCA5A5',
+    fontWeight: '900',
+  },
+  hrPillTextActiveBlue: {
+    color: '#7DD3FC',
+    fontWeight: '900',
+  },
+  hrResultBox: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#0F172A',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+  },
+  hrResultLabel: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#94A3B8',
+    marginBottom: 2,
+  },
+  hrFormulaText: {
+    fontSize: 12,
+    color: '#CBD5E1',
+    fontWeight: '600',
+  },
+  hrResultValue: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#EF4444',
+  },
+  hrZoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    padding: 9,
+    gap: 10,
+  },
+  hrZoneBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hrZoneBadgeText: {
+    color: '#0F172A',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  hrZoneName: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#F1F5F9',
+  },
+  hrZonePct: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  hrZoneBpm: {
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  hrBarTrack: {
+    height: 5,
+    borderRadius: 4,
+    backgroundColor: '#1E293B',
+    overflow: 'hidden',
+  },
+  hrBarFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  hrFootnote: {
+    fontSize: 11,
+    color: '#64748B',
+    textAlign: 'center',
   },
 });

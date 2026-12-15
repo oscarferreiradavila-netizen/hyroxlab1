@@ -96,6 +96,7 @@ export interface Workout {
 
 export interface UserProfile {
   name: string;
+  age?: number;
   weightKg: number;
   heightCm: number;
   restingHr: number;
