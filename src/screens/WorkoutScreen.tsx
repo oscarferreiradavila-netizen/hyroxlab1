@@ -16,6 +16,7 @@ import { wattsToBikeKmh, wattsToRow500mSec, formatPace500m, pace500mToWatts } fr
 import { analyzePostWorkoutImpressions } from '../services/geminiCoach';
 import { TrainingModality, Workout, WorkoutSet } from '../types/training';
 import { ManualWorkoutModal } from '../components/ManualWorkoutModal';
+import { ExerciseVisualPicker } from '../components/ExerciseVisualPicker';
 
 const CUSTOM_MODALITIES: { key: TrainingModality; label: string }[] = [
   { key: 'strength', label: 'Pesas' },
@@ -497,11 +498,16 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                   </TouchableOpacity>
                 </View>
               </View>
+              <ExerciseVisualPicker
+                selectedName={customExerciseName}
+                onSelect={(name) => setCustomExerciseName(name)}
+                includeErgs={true}
+              />
               <TextInput
                 style={[styles.notesInput, { minHeight: 42, marginBottom: 8 }]}
                 value={customExerciseName}
                 onChangeText={setCustomExerciseName}
-                placeholder="Nombre (ej: Press Banca, Remo, Sentadilla...)"
+                placeholder="O escribe otro nombre..."
                 placeholderTextColor="#64748B"
               />
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>

@@ -12,6 +12,7 @@ import { useTrainingStore } from '../store/useTrainingStore';
 import { StatCategory, StatEntry } from '../types/training';
 import { showAlert } from '../utils/alert';
 import { ProgressChart, ChartDataPoint } from '../components/ProgressChart';
+import { ExerciseVisualPicker } from '../components/ExerciseVisualPicker';
 import { wattsToRow500mSec, formatPace500m, wattsToBikeKmh } from '../utils/ergMath';
 
 type StatsTab = 'overview' | StatCategory;
@@ -783,20 +784,30 @@ export const StatsScreen: React.FC = () => {
             {cat === 'sports' && 'REGISTRAR SESIÓN DE DEPORTE (SURF, WINDSURF...)'}
           </Text>
 
-          <Text style={styles.presetsLabel}>Selección rápida (toca para rellenar):</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetsScroll}>
-            {presets.map((p) => (
-              <TouchableOpacity
-                key={p}
-                style={[styles.presetChip, nameInput === p && styles.presetChipActive]}
-                onPress={() => handleSelectPreset(p)}
-              >
-                <Text style={[styles.presetChipText, nameInput === p && styles.presetChipTextActive]}>
-                  {p}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          {cat === 'strength' ? (
+            <ExerciseVisualPicker
+              selectedName={nameInput}
+              onSelect={(name) => setNameInput(name)}
+              includeErgs={false}
+            />
+          ) : (
+            <>
+              <Text style={styles.presetsLabel}>Selección rápida (toca para rellenar):</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetsScroll}>
+                {presets.map((p) => (
+                  <TouchableOpacity
+                    key={p}
+                    style={[styles.presetChip, nameInput === p && styles.presetChipActive]}
+                    onPress={() => handleSelectPreset(p)}
+                  >
+                    <Text style={[styles.presetChipText, nameInput === p && styles.presetChipTextActive]}>
+                      {p}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </>
+          )}
 
           <View style={styles.inputRowFull}>
             <Text style={styles.inputLabel}>
