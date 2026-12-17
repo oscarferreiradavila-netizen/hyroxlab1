@@ -74,6 +74,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   // Temporizador Gym
   const [seconds, setSeconds] = useState(0);
   const [isActive, setIsActive] = useState(false);
+  const [lapStartSec, setLapStartSec] = useState(0);
 
   // Modal de finalización
   const [showFinishModal, setShowFinishModal] = useState(false);
@@ -127,6 +128,43 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     setShowFinishModal(true);
   };
 
+  const getNextPendingSet = () => {
+    if (!activeWorkout) return null;
+    let remainingCount = 0;
+    let first: { bIdx: number; sIdx: number; set: WorkoutSet } | null = null;
+    activeWorkout.blocks.forEach((blk, bIdx) => {
+      blk.sets.forEach((s, sIdx) => {
+        if (!s.completed) {
+          remainingCount++;
+          if (!first) first = { bIdx, sIdx, set: s };
+        }
+      });
+    });
+    if (!first) return null;
+    return { ...(first as { bIdx: number; sIdx: number; set: WorkoutSet }), remainingCount };
+  };
+
+  const handleNextStationLap = () => {
+    const next = getNextPendingSet();
+    if (!next) return;
+    if (!isActive && seconds === lapStartSec) {
+      setIsActive(true);
+      return;
+    }
+    const splitSec = Math.max(1, seconds - lapStartSec);
+    updateActiveSet(next.bIdx, next.sIdx, {
+      actualDurationSec: splitSec,
+      completed: true,
+    });
+    setLapStartSec(seconds);
+    if (next.remainingCount === 1) {
+      setIsActive(false);
+      const computedMins = seconds >= 60 ? Math.round(seconds / 60) : (activeWorkout?.durationMin || 45);
+      setManualDurationMin(computedMins.toString());
+      setShowFinishModal(true);
+    }
+  };
+
   const handleConfirmFinish = async () => {
     if (!activeWorkout) return;
     setIsAnalyzingFinish(true);
@@ -162,6 +200,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     setShowFinishModal(false);
     setIsActive(false);
     setSeconds(0);
+    setLapStartSec(0);
     setNotes('');
     setAvgHrInput('');
     setMaxHrInput('');
@@ -650,6 +689,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
             onPress={() => {
               setIsActive(false);
               setSeconds(0);
+              setLapStartSec(0);
             }}
           >
             <RotateCcw size={18} color="#94A3B8" />
@@ -663,6 +703,50 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
             <Text style={styles.timerButtonFinishText}>FINALIZAR</Text>
           </TouchableOpacity>
         </View>
+
+        {(() => {
+          const next = getNextPendingSet();
+          if (!next) return null;
+          const lapElapsed = Math.max(0, seconds - lapStartSec);
+          const isLast = next.remainingCount === 1;
+          return (
+            <TouchableOpacity
+              style={{
+                marginTop: 10,
+                backgroundColor: isLast ? '#10B981' : '#38BDF8',
+                borderRadius: 12,
+                paddingVertical: 11,
+                paddingHorizontal: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+              onPress={handleNextStationLap}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#0F172A', fontSize: 10, fontWeight: '900' }}>
+                  {isLast ? 'ÚLTIMA ESTACIÓN • TERMINAR Y GUARDAR' : 'SIGUIENTE ESTACIÓN (MARCAR PARCIAL)'}
+                </Text>
+                <Text style={{ color: '#0F172A', fontSize: 13, fontWeight: '800' }} numberOfLines={1}>
+                  {next.set.exerciseName}
+                </Text>
+              </View>
+              <View
+                style={{
+                  backgroundColor: 'rgba(15, 23, 42, 0.16)',
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 8,
+                }}
+              >
+                <Text style={{ color: '#0F172A', fontSize: 14, fontWeight: '900' }}>
+                  {!isActive && seconds === lapStartSec ? '▶ EMPEZAR' : `⏭ ${formatTimer(lapElapsed)}`}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })()}
       </View>
 
       {/* LISTA DE EJERCICIOS Y SERIES EN VIVO */}
