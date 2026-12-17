@@ -371,6 +371,129 @@ const getStorageKeys = (userId: AppUserId | null) => {
   };
 };
 
+const HYROX_STATION_KEYWORDS = [
+  'skierg',
+  'sled',
+  'burpee broad',
+  'farmers',
+  'lunges',
+  'zancadas',
+  'wall ball',
+  'wallball',
+  'roxzone',
+  'carrera km',
+];
+
+function isStrengthRowingName(exLower: string): boolean {
+  return (
+    exLower.includes('remo con barra') ||
+    exLower.includes('remo manc') ||
+    exLower.includes('remo en punta') ||
+    exLower.includes('remo gironda') ||
+    exLower.includes('pendlay') ||
+    exLower.includes('seal row')
+  );
+}
+
+function classifyExerciseCategory(
+  exerciseName: string,
+  workoutModality: Workout['modality']
+): StatEntry['category'] {
+  if (workoutModality === 'other_sport') return 'sports';
+  const exLower = exerciseName.toLowerCase();
+
+  // Detectar por nombre del ejercicio primero para que los entrenos combinados/creados
+  // manden cada ejercicio a su estadística correspondiente (remo -> remo, bici -> bici, etc.)
+  if (!isStrengthRowingName(exLower) && (exLower.includes('remo') || exLower.includes('rowerg') || exLower.includes('concept2 row'))) {
+    return 'rowing';
+  }
+  if (exLower.includes('bici') || exLower.includes('bike')) {
+    return 'bike';
+  }
+  if (exLower.includes('nad') || exLower.includes('crol') || exLower.includes('piscina') || exLower.includes('espalda') || exLower.includes('braza')) {
+    return 'swimming';
+  }
+  if (
+    !HYROX_STATION_KEYWORDS.some((k) => exLower.includes(k)) &&
+    (exLower.includes('carrera') || exLower.includes('correr') || exLower.includes('run') || exLower.includes('trote'))
+  ) {
+    return 'running';
+  }
+  if (HYROX_STATION_KEYWORDS.some((k) => exLower.includes(k)) || exLower.includes('hyrox')) {
+    return 'hyrox';
+  }
+  if (
+    exLower.includes('sentadilla') ||
+    exLower.includes('peso muerto') ||
+    exLower.includes('press') ||
+    exLower.includes('dominada') ||
+    exLower.includes('hip thrust') ||
+    exLower.includes('curl') ||
+    isStrengthRowingName(exLower)
+  ) {
+    return 'strength';
+  }
+
+  // Respaldo según modalidad del entrenamiento
+  if (workoutModality === 'running') return 'running';
+  if (workoutModality === 'rowing') return 'rowing';
+  if (workoutModality === 'bike_erg') return 'bike';
+  if (workoutModality === 'swimming') return 'swimming';
+  if (workoutModality === 'hyrox_adapted') return 'hyrox';
+  if (workoutModality === 'crossfit_no_impact') return 'crossfit';
+  return 'strength';
+}
+
+function buildStatEntriesForSet(
+  s: WorkoutSet,
+  workout: Workout,
+  dateStr: string,
+  idPrefix: string
+): StatEntry[] {
+  const wKg = s.actualWeightKg ?? s.targetWeightKg;
+  const reps = s.actualReps ?? s.targetReps;
+  const dur = s.actualDurationSec ?? s.targetDurationSec;
+  const dist = s.actualDistanceM ?? s.targetDistanceM;
+  const watts = s.actualWattsAvg ?? s.targetWatts;
+
+  if (!wKg && !dur && !watts && !dist && workout.modality !== 'other_sport') {
+    return [];
+  }
+
+  const exLower = s.exerciseName.toLowerCase();
+  const primaryCat = classifyExerciseCategory(s.exerciseName, workout.modality);
+  const name = workout.modality === 'other_sport' ? workout.title : s.exerciseName;
+  const baseEntry: StatEntry = {
+    id: `${idPrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    category: primaryCat,
+    name,
+    weightKg: wKg,
+    reps,
+    distanceM: dist,
+    durationSec: dur ?? (workout.modality === 'other_sport' ? workout.actualDurationSec : undefined),
+    watts,
+    date: dateStr,
+  };
+
+  const results: StatEntry[] = [baseEntry];
+
+  // Si es un entrenamiento Hyrox y la estación es Remo/Bici/Carrera,
+  // guardar también en Hyrox (tiempo por estación) si la categoría primaria fue otra (ej. rowing/bike/running)
+  if (
+    workout.modality === 'hyrox_adapted' &&
+    primaryCat !== 'hyrox' &&
+    (exLower.includes('remo') || exLower.includes('row') || exLower.includes('bici') || exLower.includes('bike') || exLower.includes('carrera') || exLower.includes('run'))
+  ) {
+    results.push({
+      ...baseEntry,
+      id: `${idPrefix}_hyx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      category: 'hyrox',
+    });
+  }
+
+  return results;
+}
+
 export const useTrainingStore = create<TrainingState>((set, get) => ({
   activeUserId: null,
   profile: DEFAULT_PROFILE,
@@ -561,34 +684,29 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     for (const block of completedWorkout.blocks) {
       for (const s of block.sets) {
         if (!s.completed) continue;
-        const wKg = s.actualWeightKg ?? s.targetWeightKg;
-        const reps = s.actualReps ?? s.targetReps;
-        const dur = s.actualDurationSec ?? s.targetDurationSec;
-        const dist = s.actualDistanceM ?? s.targetDistanceM;
-        const watts = s.actualWattsAvg ?? s.targetWatts;
+        const created = buildStatEntriesForSet(s, completedWorkout, todayIso, 'st_auto');
+        if (created.length > 0) {
+          newStatEntries.unshift(...created);
+          statsChanged = true;
+        }
+      }
+    }
 
-        if (!wKg && !dur && !watts) continue;
-
-        const exLower = s.exerciseName.toLowerCase();
-        let cat: StatEntry['category'] = 'strength';
-        if (completedWorkout.modality === 'other_sport') cat = 'sports';
-        else if (completedWorkout.modality === 'running' || exLower.includes('carrera') || exLower.includes('correr') || exLower.includes('run')) cat = 'running';
-        else if (exLower.includes('remo') || exLower.includes('row') || exLower.includes('ski')) cat = 'rowing';
-        else if (exLower.includes('bici') || exLower.includes('bike')) cat = 'bike';
-        else if (exLower.includes('nad') || exLower.includes('crol') || exLower.includes('piscina')) cat = 'swimming';
-        else if (completedWorkout.modality === 'hyrox_adapted' && (exLower.includes('sled') || exLower.includes('farmers') || exLower.includes('wall') || exLower.includes('lunges'))) cat = 'hyrox';
-        else if (completedWorkout.modality === 'crossfit_no_impact') cat = 'crossfit';
-        else if (completedWorkout.modality === 'strength') cat = 'strength';
-
+    if (completedWorkout.modality === 'hyrox_adapted') {
+      const stationTimes = completedWorkout.blocks
+        .flatMap((b) => b.sets)
+        .filter((s) => s.completed && (s.actualDurationSec ?? s.targetDurationSec ?? 0) > 0);
+      if (stationTimes.length >= 2) {
+        const totalHyroxSec = stationTimes.reduce(
+          (acc, s) => acc + (s.actualDurationSec ?? s.targetDurationSec ?? 0),
+          0
+        );
         newStatEntries.unshift({
-          id: 'st_auto_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          category: cat,
-          name: s.exerciseName,
-          weightKg: wKg,
-          reps,
-          distanceM: dist,
-          durationSec: dur,
-          watts,
+          id: 'st_auto_hyx_tot_' + Date.now(),
+          category: 'hyrox',
+          name: 'Hyrox Completo (Total)',
+          durationSec: totalHyroxSec,
+          notes: `${stationTimes.length} estaciones registradas`,
           date: todayIso,
         });
         statsChanged = true;
@@ -763,30 +881,32 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
           }
         }
 
-        if (wKg || dur || watts || dist || workout.modality === 'other_sport') {
-          const exLower = s.exerciseName.toLowerCase();
-          let cat: StatEntry['category'] = 'strength';
-          if (workout.modality === 'other_sport') cat = 'sports';
-          else if (workout.modality === 'running' || exLower.includes('carrera') || exLower.includes('correr') || exLower.includes('run')) cat = 'running';
-          else if (workout.modality === 'rowing' || exLower.includes('remo') || exLower.includes('row') || exLower.includes('ski')) cat = 'rowing';
-          else if (workout.modality === 'bike_erg' || exLower.includes('bici') || exLower.includes('bike')) cat = 'bike';
-          else if (workout.modality === 'swimming' || exLower.includes('nad') || exLower.includes('crol')) cat = 'swimming';
-          else if (workout.modality === 'hyrox_adapted') cat = 'hyrox';
-          else if (workout.modality === 'crossfit_no_impact') cat = 'crossfit';
-
-          newStatEntries.unshift({
-            id: 'st_man_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            category: cat,
-            name: workout.modality === 'other_sport' ? workout.title : s.exerciseName,
-            weightKg: wKg,
-            reps,
-            distanceM: dist,
-            durationSec: dur ?? workout.actualDurationSec,
-            watts,
-            date: workout.scheduledDate,
-          });
+        const created = buildStatEntriesForSet(s, workout, workout.scheduledDate, 'st_man');
+        if (created.length > 0) {
+          newStatEntries.unshift(...created);
           statsChanged = true;
         }
+      }
+    }
+
+    if (workout.modality === 'hyrox_adapted') {
+      const stationTimes = workout.blocks
+        .flatMap((b) => b.sets)
+        .filter((s) => (s.actualDurationSec ?? s.targetDurationSec ?? 0) > 0);
+      if (stationTimes.length >= 2) {
+        const totalHyroxSec = stationTimes.reduce(
+          (acc, s) => acc + (s.actualDurationSec ?? s.targetDurationSec ?? 0),
+          0
+        );
+        newStatEntries.unshift({
+          id: 'st_man_hyx_tot_' + Date.now(),
+          category: 'hyrox',
+          name: 'Hyrox Completo (Total)',
+          durationSec: totalHyroxSec,
+          notes: `${stationTimes.length} estaciones registradas`,
+          date: workout.scheduledDate,
+        });
+        statsChanged = true;
       }
     }
 
