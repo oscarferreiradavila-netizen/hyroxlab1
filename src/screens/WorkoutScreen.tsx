@@ -62,6 +62,10 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [customExerciseName, setCustomExerciseName] = useState('');
   const [customWeight, setCustomWeight] = useState('');
   const [customReps, setCustomReps] = useState('');
+  const [customDistM, setCustomDistM] = useState('');
+  const [customMin, setCustomMin] = useState('');
+  const [customSec, setCustomSec] = useState('');
+  const [customWatts, setCustomWatts] = useState('');
   const [customBlocks, setCustomBlocks] = useState<{ id: string; title: string; rounds: number; sets: WorkoutSet[] }[]>([
     { id: 'cb_0', title: 'Superserie A', rounds: 3, sets: [] },
   ]);
@@ -170,6 +174,12 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     if (!customExerciseName.trim()) return;
     const w = customWeight ? parseFloat(customWeight.replace(',', '.')) : undefined;
     const r = customReps ? parseInt(customReps, 10) : undefined;
+    const d = customDistM ? parseInt(customDistM, 10) : undefined;
+    const wat = customWatts ? parseInt(customWatts, 10) : undefined;
+    const mins = parseInt(customMin, 10) || 0;
+    const secs = parseInt(customSec, 10) || 0;
+    const durSec = mins * 60 + secs > 0 ? mins * 60 + secs : undefined;
+
     const newSet: WorkoutSet = {
       id: 'cs_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       exerciseName: customExerciseName.trim(),
@@ -177,6 +187,12 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
       actualWeightKg: w,
       targetReps: r,
       actualReps: r,
+      targetDistanceM: d,
+      actualDistanceM: d,
+      targetDurationSec: durSec,
+      actualDurationSec: durSec,
+      targetWatts: wat,
+      actualWattsAvg: wat,
       completed: false,
     };
     setCustomBlocks((prev) =>
@@ -185,6 +201,10 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     setCustomExerciseName('');
     setCustomWeight('');
     setCustomReps('');
+    setCustomDistM('');
+    setCustomMin('');
+    setCustomSec('');
+    setCustomWatts('');
   };
 
   const handleAddSupersetBlock = () => {
@@ -445,7 +465,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                 placeholder="Nombre (ej: Press Banca, Remo, Sentadilla...)"
                 placeholderTextColor="#64748B"
               />
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
                 <TextInput
                   style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
                   value={customWeight}
@@ -460,6 +480,40 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                   onChangeText={setCustomReps}
                   keyboardType="numeric"
                   placeholder="Reps"
+                  placeholderTextColor="#64748B"
+                />
+                <TextInput
+                  style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                  value={customDistM}
+                  onChangeText={setCustomDistM}
+                  keyboardType="numeric"
+                  placeholder="Dist. (m)"
+                  placeholderTextColor="#64748B"
+                />
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                <TextInput
+                  style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                  value={customMin}
+                  onChangeText={setCustomMin}
+                  keyboardType="numeric"
+                  placeholder="Min"
+                  placeholderTextColor="#64748B"
+                />
+                <TextInput
+                  style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                  value={customSec}
+                  onChangeText={setCustomSec}
+                  keyboardType="numeric"
+                  placeholder="Seg"
+                  placeholderTextColor="#64748B"
+                />
+                <TextInput
+                  style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                  value={customWatts}
+                  onChangeText={setCustomWatts}
+                  keyboardType="numeric"
+                  placeholder="Vatios (W)"
                   placeholderTextColor="#64748B"
                 />
               </View>
@@ -480,13 +534,21 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                   <Text style={[styles.blockTitle, { marginBottom: 8, color: '#F59E0B' }]}>
                     {blk.title} — {blk.rounds} RONDAS ({blk.sets.length} ejercicios)
                   </Text>
-                  {blk.sets.map((cs) => (
-                    <Text key={cs.id} style={{ color: '#E2E8F0', fontSize: 14, marginBottom: 4 }}>
-                      • {cs.exerciseName}
-                      {cs.targetWeightKg ? ` — ${cs.targetWeightKg} kg` : ''}
-                      {cs.targetReps ? ` × ${cs.targetReps} reps` : ''}
-                    </Text>
-                  ))}
+                  {blk.sets.map((cs) => {
+                    const dur = cs.targetDurationSec
+                      ? ` • ${Math.floor(cs.targetDurationSec / 60)}:${(cs.targetDurationSec % 60).toString().padStart(2, '0')}`
+                      : '';
+                    return (
+                      <Text key={cs.id} style={{ color: '#E2E8F0', fontSize: 14, marginBottom: 4 }}>
+                        • {cs.exerciseName}
+                        {cs.targetWeightKg ? ` — ${cs.targetWeightKg} kg` : ''}
+                        {cs.targetReps ? ` × ${cs.targetReps} reps` : ''}
+                        {cs.targetDistanceM ? ` • ${cs.targetDistanceM} m` : ''}
+                        {dur}
+                        {cs.targetWatts ? ` • ${cs.targetWatts} W` : ''}
+                      </Text>
+                    );
+                  })}
                 </View>
               ) : null
             )}
@@ -883,6 +945,60 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
             })}
           </View>
         ))}
+
+        {/* RESUMEN EN VIVO DE TIEMPOS POR ESTACIÓN EN ENTRENAMIENTOS HYROX */}
+        {activeWorkout.modality === 'hyrox_adapted' && (() => {
+          const allSets = activeWorkout.blocks.flatMap((b) => b.sets);
+          const totalStationSec = allSets.reduce(
+            (acc, s) => acc + (s.actualDurationSec ?? s.targetDurationSec ?? 0),
+            0
+          );
+          return (
+            <View style={[styles.blockContainer, { borderColor: '#F59E0B', borderWidth: 1.5 }]}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <Text style={[styles.blockTitle, { color: '#F59E0B' }]}>
+                  ⏱️ ESTADÍSTICAS POR ESTACIÓN (HYROX)
+                </Text>
+                {totalStationSec > 0 && (
+                  <Text style={{ color: '#10B981', fontWeight: '900', fontSize: 14 }}>
+                    Total: {Math.floor(totalStationSec / 60)}:{(totalStationSec % 60).toString().padStart(2, '0')}
+                  </Text>
+                )}
+              </View>
+              {allSets.map((s, idx) => {
+                const sec = s.actualDurationSec ?? s.targetDurationSec ?? 0;
+                const timeLabel = sec > 0
+                  ? `${Math.floor(sec / 60)}:${(sec % 60).toString().padStart(2, '0')}`
+                  : 'Pendiente';
+                return (
+                  <View
+                    key={s.id || idx}
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      paddingVertical: 6,
+                      borderTopWidth: idx === 0 ? 0 : 1,
+                      borderTopColor: '#1E293B',
+                    }}
+                  >
+                    <Text style={{ color: '#E2E8F0', fontSize: 13, fontWeight: '700', flex: 1 }}>
+                      {s.exerciseName}
+                    </Text>
+                    <Text
+                      style={{
+                        color: sec > 0 ? '#38BDF8' : '#64748B',
+                        fontSize: 13,
+                        fontWeight: '900',
+                      }}
+                    >
+                      {timeLabel}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })()}
       </ScrollView>
 
       {/* MODAL DE FINALIZACIÓN Y RPE */}
