@@ -14,6 +14,11 @@ import { showAlert } from '../utils/alert';
 import { ProgressChart, ChartDataPoint } from '../components/ProgressChart';
 import { ExerciseVisualPicker } from '../components/ExerciseVisualPicker';
 import { wattsToRow500mSec, formatPace500m, wattsToBikeKmh } from '../utils/ergMath';
+import {
+  buildWeeklySummaries,
+  buildMonthlySummaries,
+  buildTrainingNarrative,
+} from '../utils/trainingAnalytics';
 
 type StatsTab = 'overview' | StatCategory;
 
@@ -142,6 +147,7 @@ export const StatsScreen: React.FC = () => {
   const [restingHrInput, setRestingHrInput] = useState<string>(String(profile.restingHr || 58));
   const [hrFormula, setHrFormula] = useState<'tanaka' | 'fox'>('tanaka');
   const [hrZoneMethod, setHrZoneMethod] = useState<'karvonen' | 'percent'>('karvonen');
+  const [overviewPeriodMode, setOverviewPeriodMode] = useState<'weeks' | 'months'>('weeks');
 
   // Formulario de nueva marca
   const [nameInput, setNameInput] = useState('');
@@ -1092,6 +1098,194 @@ export const StatsScreen: React.FC = () => {
               </View>
             </View>
 
+            {/* RESUMEN SEMANAL Y MENSUAL (COMPARATIVA + RESUMEN DE LO ENTRENADO) */}
+            {(() => {
+              const weeklyData = buildWeeklySummaries(completedList, 6);
+              const monthlyData = buildMonthlySummaries(completedList, 6);
+              const currentWeek = weeklyData[weeklyData.length - 1];
+              const prevWeek = weeklyData[weeklyData.length - 2];
+              const currentMonth = monthlyData[monthlyData.length - 1];
+              const prevMonth = monthlyData[monthlyData.length - 2];
+
+              const activeList = overviewPeriodMode === 'weeks' ? weeklyData : monthlyData;
+              const currentPeriod = overviewPeriodMode === 'weeks' ? currentWeek : currentMonth;
+              const prevPeriod = overviewPeriodMode === 'weeks' ? prevWeek : prevMonth;
+              const narrativeLines = buildTrainingNarrative(currentWeek, prevWeek, currentMonth, prevMonth);
+
+              const minDiff = currentPeriod.totalMin - prevPeriod.totalMin;
+              const sesDiff = currentPeriod.sessions - prevPeriod.sessions;
+              const chartData: ChartDataPoint[] = activeList.map((p) => ({
+                label: p.label,
+                value: p.totalMin,
+                displayValue: `${p.totalMin}m`,
+              }));
+
+              return (
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionTitleRow}>
+                    <TrendingUp size={18} color="#10B981" />
+                    <Text style={styles.sectionTitle}>ESTADÍSTICAS SEMANALES Y MENSUALES</Text>
+                  </View>
+
+                  {/* Selector Semanas / Meses */}
+                  <View style={styles.hyroxModeToggleRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.hyroxModeBtn,
+                        overviewPeriodMode === 'weeks' && styles.hyroxModeBtnActive,
+                      ]}
+                      onPress={() => setOverviewPeriodMode('weeks')}
+                    >
+                      <Text
+                        style={[
+                          styles.hyroxModeBtnText,
+                          overviewPeriodMode === 'weeks' && styles.hyroxModeBtnTextActive,
+                        ]}
+                      >
+                        📅 Comparar Semanas
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.hyroxModeBtn,
+                        overviewPeriodMode === 'months' && styles.hyroxModeBtnActive,
+                      ]}
+                      onPress={() => setOverviewPeriodMode('months')}
+                    >
+                      <Text
+                        style={[
+                          styles.hyroxModeBtnText,
+                          overviewPeriodMode === 'months' && styles.hyroxModeBtnTextActive,
+                        ]}
+                      >
+                        🗓️ Comparar Meses
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Resumen narrativo automático */}
+                  <View style={styles.analyticsSummaryBox}>
+                    <Text style={styles.analyticsSummaryTitle}>📋 RESUMEN DE TU ENTRENAMIENTO</Text>
+                    {narrativeLines.map((line, i) => (
+                      <Text key={i} style={styles.analyticsSummaryLine}>
+                        • {line}
+                      </Text>
+                    ))}
+                  </View>
+
+                  {/* Comparativa Actual vs Anterior */}
+                  <View style={styles.hyroxTotalsBox}>
+                    <View style={styles.hyroxTotalCol}>
+                      <Text style={styles.hyroxTotalLabel}>
+                        {overviewPeriodMode === 'weeks' ? 'ESTA SEMANA' : 'ESTE MES'}
+                      </Text>
+                      <Text style={[styles.hyroxTotalVal, { color: '#38BDF8' }]}>
+                        {currentPeriod.sessions} ses. • {currentPeriod.totalMin}m
+                      </Text>
+                    </View>
+                    <View style={styles.hyroxTotalCol}>
+                      <Text style={styles.hyroxTotalLabel}>
+                        {overviewPeriodMode === 'weeks' ? 'SEM. PASADA' : 'MES ANTERIOR'}
+                      </Text>
+                      <Text style={[styles.hyroxTotalVal, { color: '#94A3B8' }]}>
+                        {prevPeriod.sessions} ses. • {prevPeriod.totalMin}m
+                      </Text>
+                    </View>
+                    <View style={styles.hyroxTotalCol}>
+                      <Text style={styles.hyroxTotalLabel}>DIFERENCIA</Text>
+                      <Text
+                        style={[
+                          styles.hyroxTotalVal,
+                          { color: minDiff >= 0 ? '#10B981' : '#F97316' },
+                        ]}
+                      >
+                        {minDiff >= 0 ? `+${minDiff}` : minDiff}m ({sesDiff >= 0 ? `+${sesDiff}` : sesDiff})
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Gráfico de volumen por semana o mes */}
+                  <ProgressChart
+                    title={
+                      overviewPeriodMode === 'weeks'
+                        ? 'Minutos entrenados por semana (últimas 6)'
+                        : 'Minutos entrenados por mes (últimos 6)'
+                    }
+                    subtitle="Comparativa de volumen semanal / mensual"
+                    data={chartData}
+                    higherIsBetter={true}
+                    accentColor="#10B981"
+                  />
+
+                  {/* Qué estás entrenando en el periodo actual */}
+                  {currentPeriod.modalities.length > 0 && (
+                    <View style={{ marginTop: 12, marginBottom: 10 }}>
+                      <Text style={styles.analyticsSubhead}>
+                        DISCIPLINAS EN {overviewPeriodMode === 'weeks' ? 'ESTA SEMANA' : 'ESTE MES'}:
+                      </Text>
+                      <View style={{ gap: 6 }}>
+                        {currentPeriod.modalities.map((m) => {
+                          const pct =
+                            currentPeriod.totalMin > 0
+                              ? Math.max(8, Math.round((m.minutes / currentPeriod.totalMin) * 100))
+                              : 20;
+                          return (
+                            <View key={m.modality} style={styles.analyticsModRow}>
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
+                                <Text style={styles.analyticsModName}>
+                                  {m.emoji} {m.label}
+                                </Text>
+                                <Text style={styles.analyticsModMeta}>
+                                  {m.count} ses. • {m.minutes} min ({pct}%)
+                                </Text>
+                              </View>
+                              <View style={styles.hrBarTrack}>
+                                <View style={[styles.hrBarFill, { backgroundColor: '#38BDF8', width: `${pct}%` as any }]} />
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Tabla comparativa de los últimos 6 periodos */}
+                  <Text style={[styles.analyticsSubhead, { marginTop: 6 }]}>
+                    HISTORIAL COMPARATIVO ({overviewPeriodMode === 'weeks' ? 'SEMANAS' : 'MESES'}):
+                  </Text>
+                  <View style={{ gap: 5 }}>
+                    {activeList
+                      .slice()
+                      .reverse()
+                      .map((p) => {
+                        const modSummary =
+                          p.modalities.length > 0
+                            ? p.modalities.map((m) => `${m.count}× ${m.label}`).join(' • ')
+                            : 'Sin sesiones registradas';
+                        return (
+                          <View key={p.key} style={styles.analyticsPeriodRow}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.analyticsPeriodLabel}>{p.label}</Text>
+                              <Text style={styles.analyticsPeriodMods} numberOfLines={1}>
+                                {modSummary}
+                              </Text>
+                            </View>
+                            <View style={{ alignItems: 'flex-end' }}>
+                              <Text style={styles.analyticsPeriodVal}>
+                                {p.sessions} ses. • {p.totalMin} min
+                              </Text>
+                              {p.avgRpe !== null && (
+                                <Text style={styles.analyticsPeriodRpe}>RPE {p.avgRpe}/10</Text>
+                              )}
+                            </View>
+                          </View>
+                        );
+                      })}
+                  </View>
+                </View>
+              );
+            })()}
+
             {/* GRÁFICO GLOBAL DE VOLUMEN DE SESIONES */}
             {completedList.length > 0 && (
               <View style={styles.sectionCard}>
@@ -2034,5 +2228,76 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748B',
     textAlign: 'center',
+  },
+  analyticsSummaryBox: {
+    backgroundColor: '#0F172A',
+    borderRadius: 12,
+    padding: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: '#10B981',
+    marginBottom: 4,
+    gap: 4,
+  },
+  analyticsSummaryTitle: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#10B981',
+    marginBottom: 2,
+  },
+  analyticsSummaryLine: {
+    fontSize: 12.5,
+    color: '#E2E8F0',
+    lineHeight: 18,
+  },
+  analyticsSubhead: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#94A3B8',
+    marginBottom: 7,
+  },
+  analyticsModRow: {
+    backgroundColor: '#0F172A',
+    borderRadius: 9,
+    padding: 8,
+  },
+  analyticsModName: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#F1F5F9',
+  },
+  analyticsModMeta: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#38BDF8',
+  },
+  analyticsPeriodRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#0F172A',
+    borderRadius: 9,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    gap: 8,
+  },
+  analyticsPeriodLabel: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#F8FAFC',
+  },
+  analyticsPeriodMods: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 1,
+  },
+  analyticsPeriodVal: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: '#10B981',
+  },
+  analyticsPeriodRpe: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#F59E0B',
   },
 });
