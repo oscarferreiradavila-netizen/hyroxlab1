@@ -76,6 +76,11 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [seconds, setSeconds] = useState(0);
   const [isActive, setIsActive] = useState(false);
   const [lapStartSec, setLapStartSec] = useState(0);
+  const [showAddLiveExercise, setShowAddLiveExercise] = useState(false);
+  const [liveNewExName, setLiveNewExName] = useState('');
+  const [liveNewExKg, setLiveNewExKg] = useState('');
+  const [liveNewExReps, setLiveNewExReps] = useState('');
+  const [liveNewExDist, setLiveNewExDist] = useState('');
 
   // Modal de finalización
   const [showFinishModal, setShowFinishModal] = useState(false);
@@ -121,6 +126,45 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     const base = currentReps || 10;
     const nextReps = Math.max(1, base + delta);
     updateActiveSet(bIdx, sIdx, { actualReps: nextReps });
+  };
+
+  const handleAppendLiveExercise = async () => {
+    if (!activeWorkout || !liveNewExName.trim()) return;
+    const w = liveNewExKg ? parseFloat(liveNewExKg.replace(',', '.')) : undefined;
+    const r = liveNewExReps ? parseInt(liveNewExReps, 10) : undefined;
+    const d = liveNewExDist ? parseInt(liveNewExDist, 10) : undefined;
+    const newSet: WorkoutSet = {
+      id: 'live_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      exerciseName: liveNewExName.trim(),
+      targetWeightKg: w,
+      actualWeightKg: w,
+      targetReps: r,
+      actualReps: r,
+      targetDistanceM: d,
+      actualDistanceM: d,
+      completed: false,
+    };
+    const updatedBlocks =
+      activeWorkout.blocks.length > 0
+        ? activeWorkout.blocks.map((blk, i) =>
+            i === activeWorkout.blocks.length - 1
+              ? { ...blk, sets: [...blk.sets, newSet] }
+              : blk
+          )
+        : [
+            {
+              id: 'b_live_1',
+              blockType: 'main' as const,
+              title: 'Ejercicios Añadidos',
+              sets: [newSet],
+            },
+          ];
+    await setActiveWorkout({ ...activeWorkout, blocks: updatedBlocks });
+    setLiveNewExName('');
+    setLiveNewExKg('');
+    setLiveNewExReps('');
+    setLiveNewExDist('');
+    setShowAddLiveExercise(false);
   };
 
   const handleOpenFinishModal = () => {
@@ -1089,6 +1133,73 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
             </View>
           );
         })()}
+
+        {/* BOTÓN / FORMULARIO PARA AÑADIR MÁS EJERCICIOS EN VIVO */}
+        {!showAddLiveExercise ? (
+          <TouchableOpacity
+            style={[styles.goBackButton, { backgroundColor: '#1E293B', borderWidth: 1.5, borderColor: '#38BDF8', justifyContent: 'center', marginTop: 4 }]}
+            onPress={() => setShowAddLiveExercise(true)}
+          >
+            <Plus size={18} color="#38BDF8" />
+            <Text style={[styles.goBackButtonText, { color: '#38BDF8' }]}>
+              AÑADIR OTRO EJERCICIO AL ENTRENO
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={[styles.blockContainer, { borderColor: '#38BDF8', borderWidth: 1.5 }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={[styles.blockTitle, { color: '#38BDF8' }]}>➕ AÑADIR EJERCICIO</Text>
+              <TouchableOpacity onPress={() => setShowAddLiveExercise(false)}>
+                <Text style={{ color: '#94A3B8', fontWeight: '800', fontSize: 12 }}>Cerrar</Text>
+              </TouchableOpacity>
+            </View>
+            <ExerciseVisualPicker
+              selectedName={liveNewExName}
+              onSelect={(name) => setLiveNewExName(name)}
+              includeErgs={true}
+            />
+            <TextInput
+              style={[styles.notesInput, { minHeight: 42, marginBottom: 8 }]}
+              value={liveNewExName}
+              onChangeText={setLiveNewExName}
+              placeholder="O escribe otro ejercicio..."
+              placeholderTextColor="#64748B"
+            />
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              <TextInput
+                style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                value={liveNewExKg}
+                onChangeText={setLiveNewExKg}
+                keyboardType="numeric"
+                placeholder="Kg"
+                placeholderTextColor="#64748B"
+              />
+              <TextInput
+                style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                value={liveNewExReps}
+                onChangeText={setLiveNewExReps}
+                keyboardType="numeric"
+                placeholder="Reps"
+                placeholderTextColor="#64748B"
+              />
+              <TextInput
+                style={[styles.notesInput, { flex: 1, minHeight: 42, marginBottom: 0 }]}
+                value={liveNewExDist}
+                onChangeText={setLiveNewExDist}
+                keyboardType="numeric"
+                placeholder="Metros"
+                placeholderTextColor="#64748B"
+              />
+            </View>
+            <TouchableOpacity
+              style={[styles.goBackButton, { backgroundColor: '#10B981', justifyContent: 'center' }]}
+              onPress={handleAppendLiveExercise}
+            >
+              <Plus size={18} color="#0F172A" />
+              <Text style={styles.goBackButtonText}>AÑADIR AHORA</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
 
       {/* MODAL DE FINALIZACIÓN Y RPE */}

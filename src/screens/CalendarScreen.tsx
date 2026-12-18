@@ -17,10 +17,11 @@ import {
   CheckCircle2,
   Clock,
   Sparkles,
+  Pencil,
   X,
 } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
-import { TrainingModality, Workout } from '../types/training';
+import { TrainingModality, Workout, WorkoutSet } from '../types/training';
 import { generateCombinedWorkout } from '../services/workoutGenerator';
 import { showAlert } from '../utils/alert';
 
@@ -60,7 +61,7 @@ function toIsoDate(year: number, month: number, day: number): string {
 }
 
 export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }) => {
-  const { profile, workouts, statEntries, addWorkout, deleteWorkout, setActiveWorkout } = useTrainingStore();
+  const { profile, workouts, statEntries, addWorkout, updateWorkout, deleteWorkout, setActiveWorkout } = useTrainingStore();
 
   const now = new Date();
   const todayIso = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
@@ -69,12 +70,19 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [selectedDate, setSelectedDate] = useState(todayIso);
 
-  // Modal para añadir entreno planificado en el día elegido
+  // Modal para añadir o editar entreno en el día elegido
   const [showPlanModal, setShowPlanModal] = useState(false);
+  const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+  const [planDate, setPlanDate] = useState(todayIso);
   const [planTitle, setPlanTitle] = useState('');
   const [planModality, setPlanModality] = useState<TrainingModality>('hyrox_adapted');
   const [planDuration, setPlanDuration] = useState('45');
   const [planNotes, setPlanNotes] = useState('');
+  const [planExercises, setPlanExercises] = useState<WorkoutSet[]>([]);
+  const [newExName, setNewExName] = useState('');
+  const [newExKg, setNewExKg] = useState('');
+  const [newExReps, setNewExReps] = useState('');
+  const [newExDistM, setNewExDistM] = useState('');
 
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
@@ -120,24 +128,109 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }
   const selectedDayWorkouts = workoutsByDate[selectedDate] || [];
 
   const handleOpenPlanModal = () => {
+    setEditingWorkout(null);
+    setPlanDate(selectedDate);
     setPlanTitle('');
     setPlanModality('hyrox_adapted');
     setPlanDuration('45');
     setPlanNotes('');
+    setPlanExercises([]);
+    setNewExName('');
+    setNewExKg('');
+    setNewExReps('');
+    setNewExDistM('');
     setShowPlanModal(true);
+  };
+
+  const handleOpenEditModal = (w: Workout) => {
+    setEditingWorkout(w);
+    setPlanDate(w.scheduledDate || selectedDate);
+    setPlanTitle(w.title);
+    setPlanModality(w.modality);
+    setPlanDuration(String(w.durationMin || 45));
+    setPlanNotes(w.athleteNotes || '');
+    setPlanExercises(w.blocks.flatMap((b) => b.sets));
+    setNewExName('');
+    setNewExKg('');
+    setNewExReps('');
+    setNewExDistM('');
+    setShowPlanModal(true);
+  };
+
+  const handleAddExerciseToPlan = () => {
+    if (!newExName.trim()) return;
+    const w = newExKg ? parseFloat(newExKg.replace(',', '.')) : undefined;
+    const r = newExReps ? parseInt(newExReps, 10) : undefined;
+    const d = newExDistM ? parseInt(newExDistM, 10) : undefined;
+    setPlanExercises((prev) => [
+      ...prev,
+      {
+        id: 'ps_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        exerciseName: newExName.trim(),
+        targetWeightKg: w,
+        actualWeightKg: w,
+        targetReps: r,
+        actualReps: r,
+        targetDistanceM: d,
+        actualDistanceM: d,
+        completed: false,
+      },
+    ]);
+    setNewExName('');
+    setNewExKg('');
+    setNewExReps('');
+    setNewExDistM('');
   };
 
   const handleSavePlannedWorkout = async () => {
     const mins = parseInt(planDuration, 10) || 45;
     const modInfo = MODALITIES.find((m) => m.key === planModality);
     const titleToUse = planTitle.trim() || `${modInfo?.label || 'Entreno'} Planificado`;
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(planDate.trim()) ? planDate.trim() : selectedDate;
+
+    const setsToSave: WorkoutSet[] =
+      planExercises.length > 0
+        ? planExercises
+        : [
+            {
+              id: 's_plan_' + Date.now(),
+              exerciseName: titleToUse,
+              targetDurationSec: mins * 60,
+              completed: false,
+            },
+          ];
+
+    if (editingWorkout) {
+      const updated: Workout = {
+        ...editingWorkout,
+        title: titleToUse,
+        modality: planModality,
+        scheduledDate: validDate,
+        durationMin: mins,
+        athleteNotes: planNotes.trim() || undefined,
+        blocks: [
+          {
+            id: editingWorkout.blocks[0]?.id || 'b_plan_' + Date.now(),
+            blockType: editingWorkout.blocks[0]?.blockType || 'main',
+            title: titleToUse,
+            instructions: planNotes.trim() || editingWorkout.blocks[0]?.instructions,
+            sets: setsToSave,
+          },
+        ],
+      };
+      await updateWorkout(updated);
+      setSelectedDate(validDate);
+      setShowPlanModal(false);
+      showAlert('✏️ Actualizado', `"${titleToUse}" guardado en ${validDate}.`);
+      return;
+    }
 
     const planned: Workout = {
       id: 'plan_' + Date.now(),
       title: titleToUse,
       modality: planModality,
       status: 'planned',
-      scheduledDate: selectedDate,
+      scheduledDate: validDate,
       durationMin: mins,
       athleteNotes: planNotes.trim() || undefined,
       blocks: [
@@ -146,21 +239,15 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }
           blockType: 'main',
           title: titleToUse,
           instructions: planNotes.trim() || 'Sesión planificada en tu agenda.',
-          sets: [
-            {
-              id: 's_plan_' + Date.now(),
-              exerciseName: titleToUse,
-              targetDurationSec: mins * 60,
-              completed: false,
-            },
-          ],
+          sets: setsToSave,
         },
       ],
     };
 
     await addWorkout(planned);
+    setSelectedDate(validDate);
     setShowPlanModal(false);
-    showAlert('📅 Agendado', `"${titleToUse}" guardado para el ${selectedDate}.`);
+    showAlert('📅 Agendado', `"${titleToUse}" guardado para el ${validDate}.`);
   };
 
   const handleAutoGenerateForDay = async () => {
@@ -372,6 +459,12 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }
                       )}
                       <TouchableOpacity
                         style={styles.deletePlannedBtn}
+                        onPress={() => handleOpenEditModal(w)}
+                      >
+                        <Pencil size={15} color="#38BDF8" />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.deletePlannedBtn}
                         onPress={() => handleDeletePlanned(w)}
                       >
                         <Trash2 size={15} color="#EF4444" />
@@ -385,75 +478,176 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }
         </View>
       </ScrollView>
 
-      {/* MODAL PARA PLANIFICAR ENTRENO */}
+      {/* MODAL PARA PLANIFICAR O EDITAR ENTRENO */}
       <Modal visible={showPlanModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>📅 AGENDAR PARA {selectedDate}</Text>
-              <TouchableOpacity onPress={() => setShowPlanModal(false)}>
-                <X size={20} color="#94A3B8" />
-              </TouchableOpacity>
-            </View>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+            <View style={styles.modalCard}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>
+                  {editingWorkout ? `✏️ EDITAR ENTRENO` : `📅 AGENDAR PARA ${selectedDate}`}
+                </Text>
+                <TouchableOpacity onPress={() => setShowPlanModal(false)}>
+                  <X size={20} color="#94A3B8" />
+                </TouchableOpacity>
+              </View>
 
-            <Text style={styles.inputLabel}>TÍTULO DEL ENTRENO:</Text>
-            <TextInput
-              style={styles.textInput}
-              value={planTitle}
-              onChangeText={setPlanTitle}
-              placeholder="Ej: Hyrox Base, Fuerza Pierna, Remo..."
-              placeholderTextColor="#64748B"
-            />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inputLabel}>FECHA (AAAA-MM-DD):</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={planDate}
+                    onChangeText={setPlanDate}
+                    placeholder="2026-12-18"
+                    placeholderTextColor="#64748B"
+                  />
+                </View>
+                <View style={{ flex: 0.7 }}>
+                  <Text style={styles.inputLabel}>MINUTOS:</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={planDuration}
+                    onChangeText={(t) => setPlanDuration(t.replace(/[^0-9]/g, ''))}
+                    keyboardType="numeric"
+                    placeholder="45"
+                    placeholderTextColor="#64748B"
+                    maxLength={3}
+                  />
+                </View>
+              </View>
 
-            <Text style={styles.inputLabel}>DISCIPLINA:</Text>
-            <View style={styles.modGrid}>
-              {MODALITIES.map((m) => {
-                const active = planModality === m.key;
-                return (
+              <Text style={styles.inputLabel}>TÍTULO DEL ENTRENO:</Text>
+              <TextInput
+                style={styles.textInput}
+                value={planTitle}
+                onChangeText={setPlanTitle}
+                placeholder="Ej: Hyrox Base, Fuerza Pierna, Remo..."
+                placeholderTextColor="#64748B"
+              />
+
+              <Text style={styles.inputLabel}>DISCIPLINA:</Text>
+              <View style={styles.modGrid}>
+                {MODALITIES.map((m) => {
+                  const active = planModality === m.key;
+                  return (
+                    <TouchableOpacity
+                      key={m.key}
+                      style={[styles.modChip, active && styles.modChipActive]}
+                      onPress={() => setPlanModality(m.key)}
+                    >
+                      <Text style={[styles.modChipText, active && styles.modChipTextActive]}>
+                        {m.emoji} {m.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* AÑADIR O QUITAR EJERCICIOS DEL ENTRENO */}
+              <Text style={styles.inputLabel}>EJERCICIOS ({planExercises.length}) — AÑADE LO QUE QUIERAS:</Text>
+              {planExercises.map((ex, idx) => (
+                <View
+                  key={ex.id || idx}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#0F172A',
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 8,
+                    marginBottom: 5,
+                  }}
+                >
+                  <Text style={{ color: '#E2E8F0', fontSize: 12.5, flex: 1 }}>
+                    • {ex.exerciseName}
+                    {ex.targetWeightKg ? ` — ${ex.targetWeightKg}kg` : ''}
+                    {ex.targetReps ? ` × ${ex.targetReps}` : ''}
+                    {ex.targetDistanceM ? ` • ${ex.targetDistanceM}m` : ''}
+                  </Text>
                   <TouchableOpacity
-                    key={m.key}
-                    style={[styles.modChip, active && styles.modChipActive]}
-                    onPress={() => setPlanModality(m.key)}
+                    onPress={() => setPlanExercises((prev) => prev.filter((_, i) => i !== idx))}
+                    style={{ padding: 4 }}
                   >
-                    <Text style={[styles.modChipText, active && styles.modChipTextActive]}>
-                      {m.emoji} {m.label}
-                    </Text>
+                    <Trash2 size={14} color="#EF4444" />
                   </TouchableOpacity>
-                );
-              })}
+                </View>
+              ))}
+
+              <View style={{ backgroundColor: '#0F172A', padding: 10, borderRadius: 10, marginBottom: 10, gap: 6 }}>
+                <TextInput
+                  style={[styles.textInput, { marginBottom: 0, backgroundColor: '#1E293B' }]}
+                  value={newExName}
+                  onChangeText={setNewExName}
+                  placeholder="Añadir ejercicio (ej: Remo 1000m, Sentadilla...)"
+                  placeholderTextColor="#64748B"
+                />
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <TextInput
+                    style={[styles.textInput, { flex: 1, marginBottom: 0, backgroundColor: '#1E293B' }]}
+                    value={newExKg}
+                    onChangeText={setNewExKg}
+                    keyboardType="numeric"
+                    placeholder="Kg"
+                    placeholderTextColor="#64748B"
+                  />
+                  <TextInput
+                    style={[styles.textInput, { flex: 1, marginBottom: 0, backgroundColor: '#1E293B' }]}
+                    value={newExReps}
+                    onChangeText={setNewExReps}
+                    keyboardType="numeric"
+                    placeholder="Reps"
+                    placeholderTextColor="#64748B"
+                  />
+                  <TextInput
+                    style={[styles.textInput, { flex: 1, marginBottom: 0, backgroundColor: '#1E293B' }]}
+                    value={newExDistM}
+                    onChangeText={setNewExDistM}
+                    keyboardType="numeric"
+                    placeholder="Metros"
+                    placeholderTextColor="#64748B"
+                  />
+                  <TouchableOpacity
+                    style={{
+                      backgroundColor: '#38BDF8',
+                      borderRadius: 8,
+                      paddingHorizontal: 12,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}
+                    onPress={handleAddExerciseToPlan}
+                  >
+                    <Plus size={18} color="#0F172A" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <Text style={styles.inputLabel}>NOTAS (OPCIONAL):</Text>
+              <TextInput
+                style={[styles.textInput, { minHeight: 56, textAlignVertical: 'top' }]}
+                value={planNotes}
+                onChangeText={setPlanNotes}
+                multiline
+                placeholder="Ej: 4 rondas, ritmo controlado..."
+                placeholderTextColor="#64748B"
+              />
+
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSavePlannedWorkout}>
+                <Plus size={17} color="#0F172A" />
+                <Text style={styles.saveBtnText}>
+                  {editingWorkout ? 'GUARDAR CAMBIOS' : 'GUARDAR EN MI AGENDA'}
+                </Text>
+              </TouchableOpacity>
+
+              {!editingWorkout && (
+                <TouchableOpacity style={styles.autoBtn} onPress={handleAutoGenerateForDay}>
+                  <Sparkles size={16} color="#38BDF8" />
+                  <Text style={styles.autoBtnText}>O GENERAR SESIÓN COMPLETA AUTOMÁTICA</Text>
+                </TouchableOpacity>
+              )}
             </View>
-
-            <Text style={styles.inputLabel}>DURACIÓN ESTIMADA (MIN):</Text>
-            <TextInput
-              style={styles.textInput}
-              value={planDuration}
-              onChangeText={(t) => setPlanDuration(t.replace(/[^0-9]/g, ''))}
-              keyboardType="numeric"
-              placeholder="45"
-              placeholderTextColor="#64748B"
-              maxLength={3}
-            />
-
-            <Text style={styles.inputLabel}>NOTAS / QUÉ VAS A HACER (OPCIONAL):</Text>
-            <TextInput
-              style={[styles.textInput, { minHeight: 68, textAlignVertical: 'top' }]}
-              value={planNotes}
-              onChangeText={setPlanNotes}
-              multiline
-              placeholder="Ej: 4x1000m remo + sentadilla 4x8..."
-              placeholderTextColor="#64748B"
-            />
-
-            <TouchableOpacity style={styles.saveBtn} onPress={handleSavePlannedWorkout}>
-              <Plus size={17} color="#0F172A" />
-              <Text style={styles.saveBtnText}>GUARDAR EN MI AGENDA</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.autoBtn} onPress={handleAutoGenerateForDay}>
-              <Sparkles size={16} color="#38BDF8" />
-              <Text style={styles.autoBtnText}>O GENERAR SESIÓN COMPLETA AUTOMÁTICA</Text>
-            </TouchableOpacity>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
