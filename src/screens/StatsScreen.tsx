@@ -6,8 +6,10 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
+  Modal,
+  Image,
 } from 'react-native';
-import { Award, Zap, Heart, Activity, Flame, Plus, Trash2, Clock, TrendingUp } from 'lucide-react-native';
+import { Award, Zap, Heart, Activity, Flame, Plus, Trash2, Clock, TrendingUp, Camera, Share2, Download, X } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { StatCategory, StatEntry } from '../types/training';
 import { showAlert } from '../utils/alert';
@@ -18,7 +20,13 @@ import {
   buildWeeklySummaries,
   buildMonthlySummaries,
   buildTrainingNarrative,
+  getMondayOfWeek,
 } from '../utils/trainingAnalytics';
+import {
+  generateWeeklyInstagramPng,
+  shareOrDownloadPng,
+  IgFormat,
+} from '../utils/instagramShareCard';
 
 type StatsTab = 'overview' | StatCategory;
 
@@ -148,6 +156,9 @@ export const StatsScreen: React.FC = () => {
   const [hrFormula, setHrFormula] = useState<'tanaka' | 'fox'>('tanaka');
   const [hrZoneMethod, setHrZoneMethod] = useState<'karvonen' | 'percent'>('karvonen');
   const [overviewPeriodMode, setOverviewPeriodMode] = useState<'weeks' | 'months'>('weeks');
+  const [igModalVisible, setIgModalVisible] = useState(false);
+  const [igFormat, setIgFormat] = useState<IgFormat>('story');
+  const [igImageUrl, setIgImageUrl] = useState<string | null>(null);
 
   // Formulario de nueva marca
   const [nameInput, setNameInput] = useState('');
@@ -1114,6 +1125,31 @@ export const StatsScreen: React.FC = () => {
 
               const minDiff = currentPeriod.totalMin - prevPeriod.totalMin;
               const sesDiff = currentPeriod.sessions - prevPeriod.sessions;
+
+              const openInstagramPreview = (fmt: IgFormat) => {
+                const thisWeekWorkouts = completedList.filter((w) => {
+                  const parts = (w.scheduledDate || '').split('-').map((n) => parseInt(n, 10));
+                  if (parts.length !== 3 || parts.some((n) => isNaN(n))) return false;
+                  const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+                  const mon = getMondayOfWeek(d);
+                  const key = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`;
+                  return key === currentWeek.key;
+                });
+                const url = generateWeeklyInstagramPng({
+                  athleteName: profile.name,
+                  weekSummary: currentWeek,
+                  prevWeekSummary: prevWeek,
+                  weekWorkouts: thisWeekWorkouts,
+                  format: fmt,
+                });
+                if (!url) {
+                  showAlert('Disponible en la Web App', 'Abre HyroxLab en Safari/Chrome para generar y descargar la imagen PNG.');
+                  return;
+                }
+                setIgFormat(fmt);
+                setIgImageUrl(url);
+                setIgModalVisible(true);
+              };
               const chartData: ChartDataPoint[] = activeList.map((p) => ({
                 label: p.label,
                 value: p.totalMin,
@@ -1171,6 +1207,13 @@ export const StatsScreen: React.FC = () => {
                         • {line}
                       </Text>
                     ))}
+                    <TouchableOpacity
+                      style={styles.igGenerateBtn}
+                      onPress={() => openInstagramPreview(igFormat)}
+                    >
+                      <Camera size={16} color="#0F172A" />
+                      <Text style={styles.igGenerateBtnText}>📸 CREAR FOTO PARA INSTAGRAM</Text>
+                    </TouchableOpacity>
                   </View>
 
                   {/* Comparativa Actual vs Anterior */}
@@ -1540,6 +1583,133 @@ export const StatsScreen: React.FC = () => {
           renderCategoryContent(activeTab)
         )}
       </ScrollView>
+
+      {/* MODAL DE VISTA PREVIA DE FOTO PARA INSTAGRAM */}
+      <Modal visible={igModalVisible} transparent animationType="fade">
+        <View style={styles.igModalOverlay}>
+          <View style={styles.igModalCard}>
+            <View style={styles.igModalHeader}>
+              <Text style={styles.igModalTitle}>📸 RESUMEN PARA INSTAGRAM</Text>
+              <TouchableOpacity onPress={() => setIgModalVisible(false)} style={{ padding: 4 }}>
+                <X size={20} color="#94A3B8" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.hyroxModeToggleRow, { marginBottom: 10 }]}>
+              <TouchableOpacity
+                style={[styles.hyroxModeBtn, igFormat === 'story' && styles.hyroxModeBtnActive]}
+                onPress={() => {
+                  const weeks = buildWeeklySummaries(completedList, 2);
+                  const curW = weeks[weeks.length - 1];
+                  const prvW = weeks[weeks.length - 2];
+                  const thisWeekWorkouts = completedList.filter((w) => {
+                    const parts = (w.scheduledDate || '').split('-').map((n) => parseInt(n, 10));
+                    if (parts.length !== 3 || parts.some((n) => isNaN(n))) return false;
+                    const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+                    const mon = getMondayOfWeek(d);
+                    const key = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`;
+                    return key === curW.key;
+                  });
+                  setIgFormat('story');
+                  setIgImageUrl(
+                    generateWeeklyInstagramPng({
+                      athleteName: profile.name,
+                      weekSummary: curW,
+                      prevWeekSummary: prvW,
+                      weekWorkouts: thisWeekWorkouts,
+                      format: 'story',
+                    })
+                  );
+                }}
+              >
+                <Text style={[styles.hyroxModeBtnText, igFormat === 'story' && styles.hyroxModeBtnTextActive]}>
+                  Story (9:16)
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.hyroxModeBtn, igFormat === 'post' && styles.hyroxModeBtnActive]}
+                onPress={() => {
+                  const weeks = buildWeeklySummaries(completedList, 2);
+                  const curW = weeks[weeks.length - 1];
+                  const prvW = weeks[weeks.length - 2];
+                  const thisWeekWorkouts = completedList.filter((w) => {
+                    const parts = (w.scheduledDate || '').split('-').map((n) => parseInt(n, 10));
+                    if (parts.length !== 3 || parts.some((n) => isNaN(n))) return false;
+                    const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+                    const mon = getMondayOfWeek(d);
+                    const key = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`;
+                    return key === curW.key;
+                  });
+                  setIgFormat('post');
+                  setIgImageUrl(
+                    generateWeeklyInstagramPng({
+                      athleteName: profile.name,
+                      weekSummary: curW,
+                      prevWeekSummary: prvW,
+                      weekWorkouts: thisWeekWorkouts,
+                      format: 'post',
+                    })
+                  );
+                }}
+              >
+                <Text style={[styles.hyroxModeBtnText, igFormat === 'post' && styles.hyroxModeBtnTextActive]}>
+                  Post (4:5)
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {igImageUrl && (
+              <View style={styles.igPreviewBox}>
+                <Image
+                  source={{ uri: igImageUrl }}
+                  style={{
+                    width: '100%',
+                    height: igFormat === 'story' ? 360 : 300,
+                    resizeMode: 'contain',
+                    borderRadius: 12,
+                  }}
+                />
+              </View>
+            )}
+
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+              <TouchableOpacity
+                style={[styles.addStatButton, { flex: 1.4, backgroundColor: '#F59E0B' }]}
+                onPress={async () => {
+                  if (!igImageUrl) return;
+                  try {
+                    const res = await shareOrDownloadPng(igImageUrl, `hyroxlab-semana-${igFormat}.png`);
+                    if (res === 'downloaded') {
+                      showAlert('✅ Imagen descargada', 'Ya puedes subirla directamente a tus Stories o Post de Instagram.');
+                    }
+                  } catch {
+                    showAlert('Listo', 'Usa "Descargar PNG" o mantén pulsada la imagen para guardarla en Fotos.');
+                  }
+                }}
+              >
+                <Share2 size={16} color="#0F172A" />
+                <Text style={styles.addStatButtonText}>SUBIR / GUARDAR</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.addStatButton, { flex: 1, backgroundColor: '#38BDF8' }]}
+                onPress={() => {
+                  if (!igImageUrl || typeof document === 'undefined') return;
+                  const a = document.createElement('a');
+                  a.href = igImageUrl;
+                  a.download = `hyroxlab-semana-${igFormat}.png`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                }}
+              >
+                <Download size={16} color="#0F172A" />
+                <Text style={styles.addStatButtonText}>PNG</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -2299,5 +2469,53 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '700',
     color: '#F59E0B',
+  },
+  igGenerateBtn: {
+    marginTop: 10,
+    backgroundColor: '#F59E0B',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  igGenerateBtnText: {
+    color: '#0F172A',
+    fontSize: 12.5,
+    fontWeight: '900',
+  },
+  igModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 23, 0.86)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  igModalCard: {
+    backgroundColor: '#1E293B',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#F59E0B',
+  },
+  igModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  igModalTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#F8FAFC',
+  },
+  igPreviewBox: {
+    backgroundColor: '#0B1220',
+    borderRadius: 14,
+    padding: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#334155',
   },
 });
