@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Sparkles, Dumbbell, History, BarChart2, Settings } from 'lucide-react-native';
+import { Sparkles, Dumbbell, CalendarDays, History, BarChart2, Settings } from 'lucide-react-native';
 import { useTrainingStore } from './src/store/useTrainingStore';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
+import { CalendarScreen } from './src/screens/CalendarScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -12,7 +13,7 @@ import { UserSelectionScreen } from './src/screens/UserSelectionScreen';
 import { HealthCheckScreen } from './src/screens/HealthCheckScreen';
 import { Workout } from './src/types/training';
 
-type Tab = 'today' | 'workout' | 'history' | 'stats' | 'settings';
+type Tab = 'today' | 'workout' | 'calendar' | 'history' | 'stats' | 'settings';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<Tab>('today');
@@ -51,6 +52,7 @@ export default function App() {
       <View style={styles.content}>
         {currentTab === 'today' && <TodayScreen onStartWorkout={handleStartWorkout} />}
         {currentTab === 'workout' && <WorkoutScreen onBackToToday={() => setCurrentTab('today')} />}
+        {currentTab === 'calendar' && <CalendarScreen onStartWorkout={handleStartWorkout} />}
         {currentTab === 'history' && <HistoryScreen />}
         {currentTab === 'stats' && <StatsScreen />}
         {currentTab === 'settings' && <SettingsScreen />}
@@ -75,6 +77,16 @@ export default function App() {
           <Dumbbell size={20} color={currentTab === 'workout' ? '#F59E0B' : '#64748B'} />
           <Text style={[styles.tabLabel, currentTab === 'workout' && styles.tabLabelActive]}>
             Entrenar
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.tabItem, currentTab === 'calendar' && styles.tabItemActive]}
+          onPress={() => setCurrentTab('calendar')}
+        >
+          <CalendarDays size={20} color={currentTab === 'calendar' ? '#F59E0B' : '#64748B'} />
+          <Text style={[styles.tabLabel, currentTab === 'calendar' && styles.tabLabelActive]}>
+            Agenda
           </Text>
         </TouchableOpacity>
 
