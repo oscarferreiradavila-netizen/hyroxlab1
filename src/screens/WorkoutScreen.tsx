@@ -9,14 +9,19 @@ import {
   Modal,
   TextInput,
 } from 'react-native';
-import { Play, Pause, RotateCcw, Check, Plus, Minus, Flag, ArrowLeft } from 'lucide-react-native';
+import { Play, Pause, RotateCcw, Check, Plus, Minus, Flag, ArrowLeft, X } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { showAlert } from '../utils/alert';
 import { wattsToBikeKmh, wattsToRow500mSec, formatPace500m, pace500mToWatts } from '../utils/ergMath';
 import { analyzePostWorkoutImpressions } from '../services/geminiCoach';
 import { TrainingModality, Workout, WorkoutSet } from '../types/training';
-import { ManualWorkoutModal } from '../components/ManualWorkoutModal';
 import { ExerciseVisualPicker } from '../components/ExerciseVisualPicker';
+
+function daysAgoIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.toISOString().split('T')[0];
+}
 
 const CUSTOM_MODALITIES: { key: TrainingModality; label: string }[] = [
   { key: 'strength', label: 'Pesas' },
@@ -51,15 +56,15 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     updateActiveSet,
     toggleSetCompleted,
     finishActiveWorkout,
+    logManualWorkout,
     clearActiveWorkout,
   } = useTrainingStore();
 
-  // Constructor de entreno propio (cuando no hay sesión generada)
-  const [showCustomBuilder, setShowCustomBuilder] = useState(false);
+  // Constructor de entreno propio (en vivo o ya hecho sin iniciar)
+  const [customBuilderMode, setCustomBuilderMode] = useState<'live' | 'completed' | null>(null);
   const [customTitle, setCustomTitle] = useState('Mi Entrenamiento');
   const [customModality, setCustomModality] = useState<TrainingModality>('strength');
   const [newSportName, setNewSportName] = useState('');
-  const [showDirectManualModal, setShowDirectManualModal] = useState(false);
   const [customExerciseName, setCustomExerciseName] = useState('');
   const [customWeight, setCustomWeight] = useState('');
   const [customReps, setCustomReps] = useState('');
@@ -71,6 +76,16 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     { id: 'cb_0', title: 'Superserie A', rounds: 3, sets: [] },
   ]);
   const [activeBlockIdx, setActiveBlockIdx] = useState(0);
+
+  // Campos extra cuando se registra un entrenamiento ya hecho (sin iniciar)
+  const [customDateStr, setCustomDateStr] = useState(daysAgoIso(0));
+  const [customDurationMin, setCustomDurationMin] = useState('45');
+  const [customCalories, setCustomCalories] = useState('');
+  const [customAvgHr, setCustomAvgHr] = useState('');
+  const [customMaxHr, setCustomMaxHr] = useState('');
+  const [customRpe, setCustomRpe] = useState<number>(7);
+  const [customNotes, setCustomNotes] = useState('');
+  const [isSavingCompletedCustom, setIsSavingCompletedCustom] = useState(false);
 
   // Temporizador Gym
   const [seconds, setSeconds] = useState(0);
@@ -320,34 +335,107 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     );
   };
 
-  const handleStartCustomWorkout = async () => {
-    const nonEmptyBlocks = customBlocks.filter((b) => b.sets.length > 0);
-    const blocksToUse =
-      nonEmptyBlocks.length > 0
-        ? nonEmptyBlocks.map((b) => ({
-            id: b.id,
-            blockType: 'intervals' as const,
-            title: `${b.title} (${b.rounds} rondas)`,
-            instructions: b.sets.length > 1
+  const openCustomBuilder = (mode: 'live' | 'completed') => {
+    setCustomDateStr(daysAgoIso(0));
+    setCustomDurationMin('45');
+    setCustomCalories('');
+    setCustomAvgHr('');
+    setCustomMaxHr('');
+    setCustomRpe(7);
+    setCustomNotes('');
+    setCustomBuilderMode(mode);
+  };
+
+  const resetCustomBuilderState = () => {
+    setCustomBlocks([{ id: 'cb_0', title: 'Superserie A', rounds: 3, sets: [] }]);
+    setActiveBlockIdx(0);
+    setCustomExerciseName('');
+    setCustomWeight('');
+    setCustomReps('');
+    setCustomDistM('');
+    setCustomMin('');
+    setCustomSec('');
+    setCustomWatts('');
+    setCustomDateStr(daysAgoIso(0));
+    setCustomDurationMin('45');
+    setCustomCalories('');
+    setCustomAvgHr('');
+    setCustomMaxHr('');
+    setCustomRpe(7);
+    setCustomNotes('');
+  };
+
+  const handleRemoveCustomExercise = (blockId: string, setId: string) => {
+    setCustomBlocks((prev) =>
+      prev.map((blk) =>
+        blk.id === blockId ? { ...blk, sets: blk.sets.filter((s) => s.id !== setId) } : blk
+      )
+    );
+  };
+
+  const buildCustomBlocksForSave = (completedFlag: boolean, fallbackDurationMin: number) => {
+    let workingBlocks = customBlocks;
+    if (customExerciseName.trim()) {
+      const w = customWeight ? parseFloat(customWeight.replace(',', '.')) : undefined;
+      const r = customReps ? parseInt(customReps, 10) : undefined;
+      const d = customDistM ? parseInt(customDistM, 10) : undefined;
+      const wat = customWatts ? parseInt(customWatts, 10) : undefined;
+      const mins = parseInt(customMin, 10) || 0;
+      const secs = parseInt(customSec, 10) || 0;
+      const durSec = mins * 60 + secs > 0 ? mins * 60 + secs : undefined;
+
+      const pendingSet: WorkoutSet = {
+        id: 'cs_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        exerciseName: customExerciseName.trim(),
+        targetWeightKg: w,
+        actualWeightKg: w,
+        targetReps: r,
+        actualReps: r,
+        targetDistanceM: d,
+        actualDistanceM: d,
+        targetDurationSec: durSec,
+        actualDurationSec: durSec,
+        targetWatts: wat,
+        actualWattsAvg: wat,
+        completed: completedFlag,
+      };
+      workingBlocks = customBlocks.map((blk, i) =>
+        i === activeBlockIdx ? { ...blk, sets: [...blk.sets, pendingSet] } : blk
+      );
+    }
+
+    const nonEmptyBlocks = workingBlocks.filter((b) => b.sets.length > 0);
+    return nonEmptyBlocks.length > 0
+      ? nonEmptyBlocks.map((b) => ({
+          id: b.id,
+          blockType: 'intervals' as const,
+          title: `${b.title} (${b.rounds} rondas)`,
+          instructions:
+            b.sets.length > 1
               ? `Haz los ${b.sets.length} ejercicios seguidos como superserie. Completa ${b.rounds} rondas.`
               : `Completa ${b.rounds} series / rondas.`,
-            rounds: b.rounds,
-            sets: b.sets,
-          }))
-        : [
-            {
-              id: 'b_custom_1',
-              blockType: 'main' as const,
-              title: 'Mis Ejercicios',
-              sets: [
-                {
-                  id: 'cs_default',
-                  exerciseName: customTitle.trim() || 'Entrenamiento Libre',
-                  completed: false,
-                },
-              ],
-            },
-          ];
+          rounds: b.rounds,
+          sets: b.sets.map((s) => ({ ...s, completed: completedFlag })),
+        }))
+      : [
+          {
+            id: 'b_custom_1',
+            blockType: 'main' as const,
+            title: 'Mis Ejercicios',
+            sets: [
+              {
+                id: 'cs_default_' + Date.now(),
+                exerciseName: customTitle.trim() || 'Entrenamiento Libre',
+                actualDurationSec: completedFlag ? fallbackDurationMin * 60 : undefined,
+                completed: completedFlag,
+              },
+            ],
+          },
+        ];
+  };
+
+  const handleStartCustomWorkout = async () => {
+    const blocksToUse = buildCustomBlocksForSave(false, 45);
 
     const customWorkout: Workout = {
       id: 'custom_' + Date.now(),
@@ -359,21 +447,69 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
       blocks: blocksToUse,
     };
     await setActiveWorkout(customWorkout);
-    setShowCustomBuilder(false);
-    setCustomBlocks([{ id: 'cb_0', title: 'Superserie A', rounds: 3, sets: [] }]);
-    setActiveBlockIdx(0);
+    setCustomBuilderMode(null);
+    resetCustomBuilderState();
+  };
+
+  const handleSaveCompletedCustomWorkout = async () => {
+    const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(customDateStr.trim())
+      ? customDateStr.trim()
+      : daysAgoIso(0);
+    const mins = parseInt(customDurationMin, 10) || 45;
+    const cals = customCalories ? parseInt(customCalories, 10) : undefined;
+    const hrAvg = customAvgHr ? parseInt(customAvgHr, 10) : undefined;
+    const hrMax = customMaxHr ? parseInt(customMaxHr, 10) : undefined;
+    const finalTitle =
+      customTitle.trim() ||
+      CUSTOM_MODALITIES.find((m) => m.key === customModality)?.label ||
+      'Entrenamiento Propio';
+
+    const blocksToUse = buildCustomBlocksForSave(true, mins);
+
+    setIsSavingCompletedCustom(true);
+    const completedWorkout: Workout = {
+      id: 'manual_' + Date.now(),
+      title: finalTitle,
+      modality: customModality,
+      status: 'completed',
+      scheduledDate: cleanDate,
+      completedAt: `${cleanDate}T12:00:00Z`,
+      durationMin: mins,
+      actualDurationSec: mins * 60,
+      postRpe: customRpe,
+      athleteNotes: customNotes.trim() || undefined,
+      calories: cals,
+      heartRate: hrAvg || hrMax ? { avgHr: hrAvg, maxHr: hrMax } : undefined,
+      blocks: blocksToUse,
+    };
+
+    const coachReply = await analyzePostWorkoutImpressions(completedWorkout, profile);
+    completedWorkout.coachFeedback = coachReply;
+
+    await logManualWorkout(completedWorkout);
+    setIsSavingCompletedCustom(false);
+    setCustomBuilderMode(null);
+    resetCustomBuilderState();
+
+    showAlert(
+      '✅ Entrenamiento Guardado',
+      `${finalTitle} (${cleanDate}) añadido a tu Historial y Estadísticas.\n\n💬 ${coachReply}`
+    );
   };
 
   if (!activeWorkout) {
-    if (showCustomBuilder) {
+    if (customBuilderMode) {
+      const isCompletedMode = customBuilderMode === 'completed';
       return (
         <View style={styles.container}>
           <View style={styles.timerHud}>
             <View style={styles.timerHudTop}>
-              <Text style={styles.workoutHeaderTitle}>CREAR MI ENTRENAMIENTO</Text>
+              <Text style={styles.workoutHeaderTitle}>
+                {isCompletedMode ? 'REGISTRAR ENTRENO YA HECHO' : 'CREAR MI ENTRENAMIENTO'}
+              </Text>
               <TouchableOpacity
                 style={styles.cancelButton}
-                onPress={() => setShowCustomBuilder(false)}
+                onPress={() => setCustomBuilderMode(null)}
               >
                 <Text style={styles.cancelButtonText}>Volver</Text>
               </TouchableOpacity>
@@ -381,6 +517,49 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
           </View>
 
           <ScrollView contentContainerStyle={styles.exerciseScroll}>
+            {isCompletedMode && (
+              <View style={{ marginBottom: 4 }}>
+                <Text style={styles.notesLabel}>FECHA DEL ENTRENAMIENTO:</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 8 }}>
+                  {[
+                    { label: 'Hoy', val: daysAgoIso(0) },
+                    { label: 'Ayer', val: daysAgoIso(1) },
+                    { label: 'Hace 2 días', val: daysAgoIso(2) },
+                  ].map((d) => (
+                    <TouchableOpacity
+                      key={d.label}
+                      style={{
+                        backgroundColor: customDateStr === d.val ? '#F59E0B' : '#1E293B',
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: customDateStr === d.val ? '#F59E0B' : '#334155',
+                      }}
+                      onPress={() => setCustomDateStr(d.val)}
+                    >
+                      <Text
+                        style={{
+                          color: customDateStr === d.val ? '#0F172A' : '#CBD5E1',
+                          fontWeight: '800',
+                          fontSize: 12,
+                        }}
+                      >
+                        {d.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  <TextInput
+                    style={[styles.notesInput, { flex: 1, minWidth: 115, minHeight: 38, marginBottom: 0, paddingVertical: 8 }]}
+                    value={customDateStr}
+                    onChangeText={setCustomDateStr}
+                    placeholder="AAAA-MM-DD"
+                    placeholderTextColor="#64748B"
+                  />
+                </View>
+              </View>
+            )}
+
             <Text style={styles.notesLabel}>TÍTULO DE LA SESIÓN:</Text>
             <TextInput
               style={[styles.notesInput, { minHeight: 44, marginBottom: 12 }]}
@@ -638,26 +817,160 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                       ? ` • ${Math.floor(cs.targetDurationSec / 60)}:${(cs.targetDurationSec % 60).toString().padStart(2, '0')}`
                       : '';
                     return (
-                      <Text key={cs.id} style={{ color: '#E2E8F0', fontSize: 14, marginBottom: 4 }}>
-                        • {cs.exerciseName}
-                        {cs.targetWeightKg ? ` — ${cs.targetWeightKg} kg` : ''}
-                        {cs.targetReps ? ` × ${cs.targetReps} reps` : ''}
-                        {cs.targetDistanceM ? ` • ${cs.targetDistanceM} m` : ''}
-                        {dur}
-                        {cs.targetWatts ? ` • ${cs.targetWatts} W` : ''}
-                      </Text>
+                      <View
+                        key={cs.id}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: 4,
+                          gap: 8,
+                        }}
+                      >
+                        <Text style={{ color: '#E2E8F0', fontSize: 14, flex: 1 }}>
+                          • {cs.exerciseName}
+                          {cs.targetWeightKg ? ` — ${cs.targetWeightKg} kg` : ''}
+                          {cs.targetReps ? ` × ${cs.targetReps} reps` : ''}
+                          {cs.targetDistanceM ? ` • ${cs.targetDistanceM} m` : ''}
+                          {dur}
+                          {cs.targetWatts ? ` • ${cs.targetWatts} W` : ''}
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => handleRemoveCustomExercise(blk.id, cs.id)}
+                          style={{ padding: 4 }}
+                        >
+                          <X size={14} color="#94A3B8" />
+                        </TouchableOpacity>
+                      </View>
                     );
                   })}
                 </View>
               ) : null
             )}
 
-            <TouchableOpacity
-              style={[styles.modalSaveButton, { marginTop: 8 }]}
-              onPress={handleStartCustomWorkout}
-            >
-              <Text style={styles.modalSaveText}>EMPEZAR Y REGISTRAR MI ENTRENO</Text>
-            </TouchableOpacity>
+            {isCompletedMode && (
+              <View style={styles.blockContainer}>
+                <Text style={[styles.notesLabel, { color: '#38BDF8', marginBottom: 10 }]}>
+                  DATOS DE LA SESIÓN / STRAVA (OPCIONAL):
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#64748B', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>
+                      DURACIÓN (MIN)
+                    </Text>
+                    <TextInput
+                      style={[styles.notesInput, { minHeight: 40, marginBottom: 0, textAlign: 'center', color: '#F59E0B', fontWeight: '800' }]}
+                      value={customDurationMin}
+                      onChangeText={setCustomDurationMin}
+                      keyboardType="numeric"
+                      placeholder="45"
+                      placeholderTextColor="#64748B"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#64748B', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>
+                      CALORÍAS
+                    </Text>
+                    <TextInput
+                      style={[styles.notesInput, { minHeight: 40, marginBottom: 0, textAlign: 'center' }]}
+                      value={customCalories}
+                      onChangeText={setCustomCalories}
+                      keyboardType="numeric"
+                      placeholder="Kcal"
+                      placeholderTextColor="#64748B"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#64748B', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>
+                      FC MEDIA
+                    </Text>
+                    <TextInput
+                      style={[styles.notesInput, { minHeight: 40, marginBottom: 0, textAlign: 'center' }]}
+                      value={customAvgHr}
+                      onChangeText={setCustomAvgHr}
+                      keyboardType="numeric"
+                      placeholder="bpm"
+                      placeholderTextColor="#64748B"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#64748B', fontSize: 10, fontWeight: '800', marginBottom: 4 }}>
+                      FC PICO
+                    </Text>
+                    <TextInput
+                      style={[styles.notesInput, { minHeight: 40, marginBottom: 0, textAlign: 'center' }]}
+                      value={customMaxHr}
+                      onChangeText={setCustomMaxHr}
+                      keyboardType="numeric"
+                      placeholder="bpm"
+                      placeholderTextColor="#64748B"
+                    />
+                  </View>
+                </View>
+
+                <Text style={styles.notesLabel}>ESFUERZO (RPE 6-10):</Text>
+                <View style={styles.rpeSelector}>
+                  {[6, 7, 8, 9, 10].map((num) => (
+                    <TouchableOpacity
+                      key={num}
+                      style={[styles.rpeButton, customRpe === num && styles.rpeButtonActive]}
+                      onPress={() => setCustomRpe(num)}
+                    >
+                      <Text style={[styles.rpeButtonText, customRpe === num && styles.rpeButtonTextActive]}>
+                        {num}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={styles.notesLabel}>SENSACIONES / NOTAS:</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  {QUICK_FEELINGS.map((feel) => (
+                    <TouchableOpacity
+                      key={feel}
+                      style={{
+                        backgroundColor: '#0F172A',
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: '#334155',
+                      }}
+                      onPress={() => setCustomNotes((prev) => (prev ? `${prev}. ${feel}` : feel))}
+                    >
+                      <Text style={{ color: '#CBD5E1', fontSize: 11, fontWeight: '700' }}>{feel}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={[styles.notesInput, { minHeight: 60, marginBottom: 0 }]}
+                  value={customNotes}
+                  onChangeText={setCustomNotes}
+                  placeholder="Cuéntale al entrenador cómo te notaste, cargas, sensaciones..."
+                  placeholderTextColor="#64748B"
+                  multiline
+                />
+              </View>
+            )}
+
+            {isCompletedMode ? (
+              <TouchableOpacity
+                style={[styles.modalSaveButton, { marginTop: 8 }, isSavingCompletedCustom && { opacity: 0.7 }]}
+                onPress={handleSaveCompletedCustomWorkout}
+                disabled={isSavingCompletedCustom}
+              >
+                <Text style={styles.modalSaveText}>
+                  {isSavingCompletedCustom ? 'GUARDANDO...' : 'GUARDAR ENTRENO YA HECHO'}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.modalSaveButton, { marginTop: 8 }]}
+                onPress={handleStartCustomWorkout}
+              >
+                <Text style={styles.modalSaveText}>EMPEZAR Y REGISTRAR MI ENTRENO</Text>
+              </TouchableOpacity>
+            )}
           </ScrollView>
         </View>
       );
@@ -671,14 +984,14 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
         </Text>
         <TouchableOpacity
           style={[styles.goBackButton, { backgroundColor: '#38BDF8', marginBottom: 12 }]}
-          onPress={() => setShowDirectManualModal(true)}
+          onPress={() => openCustomBuilder('completed')}
         >
           <Plus size={20} color="#0F172A" />
           <Text style={styles.goBackButtonText}>REGISTRAR YA HECHO (SIN INICIAR)</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.goBackButton, { backgroundColor: '#10B981', marginBottom: 12 }]}
-          onPress={() => setShowCustomBuilder(true)}
+          onPress={() => openCustomBuilder('live')}
         >
           <Plus size={20} color="#0F172A" />
           <Text style={styles.goBackButtonText}>CREAR Y EMPEZAR EN VIVO</Text>
@@ -687,11 +1000,6 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
           <ArrowLeft size={20} color="#0F172A" />
           <Text style={styles.goBackButtonText}>IR A LA PANTALLA HOY</Text>
         </TouchableOpacity>
-
-        <ManualWorkoutModal
-          visible={showDirectManualModal}
-          onClose={() => setShowDirectManualModal(false)}
-        />
       </View>
     );
   }
