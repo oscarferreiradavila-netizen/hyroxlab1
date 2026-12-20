@@ -1,5 +1,6 @@
 import { Workout, UserProfile, ChatMessage, StatEntry, PersonalRecord } from '../types/training';
 import { generatePrescribedWorkout, generateInitialAssessmentWorkout } from './workoutGenerator';
+import { extractTextFromImageOcr } from '../utils/imageOcr';
 
 async function callGroqApi(
   apiKey: string,
@@ -36,7 +37,7 @@ async function callGroqApi(
         const sorted = requireVision
           ? [
               ...available.filter((id) => id.includes('llama-4-scout') || id.includes('llama-4-maverick')),
-              ...available.filter((id) => id.includes('llama-4') || id.includes('vision')),
+              ...available.filter((id) => id.includes('vision') || id.includes('multimodal') || id.includes('llama-4')),
             ]
           : [
               ...available.filter((id) => id.includes('llama-3.3') || id.includes('llama-4')),
@@ -45,6 +46,9 @@ async function callGroqApi(
               ...available,
             ];
         const unique = Array.from(new Set(sorted));
+        if (requireVision && unique.length === 0) {
+          return { ok: false, error: 'NO_GROQ_VISION' };
+        }
         if (unique.length > 0) candidates = unique.slice(0, 4);
       }
     } catch {
@@ -394,6 +398,27 @@ REGLAS VITALES E INQUEBRANTABLES:
       { role: 'user' as const, content: userContent },
     ];
     const groqRes = await callGroqApi(apiKey, systemInstruction, groqMessages, 2400, Boolean(imageDataUrl));
+    if (!groqRes.ok && imageDataUrl) {
+      // Si Groq no tiene modelo de visión activo en esta cuenta, leemos la foto en el navegador con OCR
+      // y le pasamos el texto extraído al modelo de texto de Groq que sí funciona.
+      const ocrText = await extractTextFromImageOcr(imageDataUrl);
+      if (ocrText.length > 3) {
+        const ocrMessages = [
+          ...groqMessages.slice(0, -1),
+          {
+            role: 'user' as const,
+            content: `${effectivePrompt}\n\n[TEXTO LEÍDO DE LA FOTO]:\n${ocrText}`,
+          },
+        ];
+        const ocrGroqRes = await callGroqApi(apiKey, systemInstruction, ocrMessages, 2400, false);
+        if (ocrGroqRes.ok) {
+          return parseAiCoachResponse(ocrGroqRes.text || '', 'ai');
+        }
+      }
+      return {
+        text: 'Tu cuenta gratuita de Groq no tiene modelo de visión activo y no se pudo leer texto claro de la imagen. Prueba con una captura más nítida o escríbeme los ejercicios.',
+      };
+    }
     if (!groqRes.ok) {
       return generateLocalFallbackResponse(
         userMessage,
