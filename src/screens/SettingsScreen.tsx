@@ -25,6 +25,9 @@ export const SettingsScreen: React.FC = () => {
   const [bikeFtp, setBikeFtp] = useState(profile.bikeFtpWatts.toString());
   const [rowFtp, setRowFtp] = useState(profile.rowFtpWatts.toString());
   const [restingHr, setRestingHr] = useState(profile.restingHr.toString());
+  const [trainingGoal, setTrainingGoal] = useState(
+    profile.trainingGoal || 'Mejorar mi tiempo total en Hyrox y bajar mi ritmo por km corriendo'
+  );
   const [geminiApiKey, setGeminiApiKey] = useState(profile.geminiApiKey || '');
   const [stravaToken, setStravaToken] = useState(profile.stravaAccessToken || '');
   const [isHealthConnected, setIsHealthConnected] = useState(false);
@@ -85,6 +88,7 @@ export const SettingsScreen: React.FC = () => {
       bikeFtpWatts: parseInt(bikeFtp, 10) || 200,
       rowFtpWatts: parseInt(rowFtp, 10) || 190,
       restingHr: parseInt(restingHr, 10) || 55,
+      trainingGoal: trainingGoal.trim() || undefined,
       geminiApiKey: geminiApiKey.trim(),
       stravaAccessToken: stravaToken.trim(),
     });
@@ -234,6 +238,68 @@ export const SettingsScreen: React.FC = () => {
               />
             </View>
           </View>
+        </View>
+
+        {/* OBJETIVO PRINCIPAL DE LA IA */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Zap size={18} color="#10B981" />
+            <Text style={styles.cardTitle}>Objetivo Principal para el Coach IA</Text>
+          </View>
+          <Text style={styles.hint}>
+            Elige tu enfoque para que la IA centre todas tus sesiones y progresiones en ello:
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 10 }}>
+            {[
+              {
+                label: '⚡🏃 Mejorar Hyrox y Carrera',
+                goal: 'Mejorar mi tiempo total en Hyrox y bajar mi tiempo por km corriendo (series de 1km, carrera comprometida tras estaciones, base Zona 2 y eficiencia en trineos/ergs).',
+              },
+              {
+                label: '🏃 Bajar tiempo en Carrera',
+                goal: 'Mejorar mi velocidad y resistencia corriendo (series a umbral, fartlek y rodajes en Zona 2 para bajar mi ritmo por km).',
+              },
+              {
+                label: '⚡ Hyrox Estaciones',
+                goal: 'Mejorar fuerza-resistencia en las 8 estaciones de Hyrox (SkiErg, trineos, remo, lunges y wall balls).',
+              },
+              {
+                label: '💪 Fuerza e Hipertrofia',
+                goal: 'Ganar fuerza máxima y masa muscular en básicos con sobrecarga progresiva.',
+              },
+            ].map((preset) => {
+              const active = trainingGoal.trim() === preset.goal;
+              return (
+                <TouchableOpacity
+                  key={preset.label}
+                  style={{
+                    backgroundColor: active ? 'rgba(16, 185, 129, 0.2)' : '#0F172A',
+                    borderWidth: 1,
+                    borderColor: active ? '#10B981' : '#334155',
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 9,
+                  }}
+                  onPress={async () => {
+                    setTrainingGoal(preset.goal);
+                    await updateProfile({ trainingGoal: preset.goal });
+                  }}
+                >
+                  <Text style={{ color: active ? '#10B981' : '#CBD5E1', fontSize: 12, fontWeight: '800' }}>
+                    {preset.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <TextInput
+            style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
+            value={trainingGoal}
+            onChangeText={setTrainingGoal}
+            multiline
+            placeholder="Describe tu objetivo (ej: Bajar de 1h15 en Hyrox y correr a 4:20/km)"
+            placeholderTextColor="#64748B"
+          />
         </View>
 
         {/* AGENTE IA GEMINI */}

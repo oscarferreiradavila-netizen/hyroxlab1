@@ -312,6 +312,7 @@ Eres el Entrenador Personal de Élite de "HyroxLab" con MEMORIA COMPLETA del atl
 
 [PERFIL Y MEMORIA DEL ATLETA]
 - Nombre: ${profile.name}
+- Objetivo principal del atleta: ${profile.trainingGoal || 'Mejorar rendimiento general en Hyrox, carrera y fuerza'}
 - Nivel: ${profile.fitnessLevel ? profile.fitnessLevel.toUpperCase() : 'PENDIENTE DE TEST INICIAL'}
 - Limitaciones físicas / Salud actual: ${
     profile.limitations && profile.limitations.length > 0

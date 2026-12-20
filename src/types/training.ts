@@ -109,6 +109,7 @@ export interface UserProfile {
   limitations?: string[];
   customLimitationNote?: string;
   healthCheckCompleted?: boolean;
+  trainingGoal?: string;
   customSports?: string[];
   geminiApiKey?: string;
   stravaAccessToken?: string;
