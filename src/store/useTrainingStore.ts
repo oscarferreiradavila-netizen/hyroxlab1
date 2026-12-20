@@ -5,6 +5,10 @@ import { cloudSyncService } from '../services/cloudSyncService';
 
 export type AppUserId = 'oscar' | 'sara';
 
+export type DeletedBackup =
+  | { kind: 'workout'; item: Workout; index: number; label: string }
+  | { kind: 'stat'; item: StatEntry; index: number; label: string };
+
 interface TrainingState {
   activeUserId: AppUserId | null;
   profile: UserProfile;
@@ -13,6 +17,7 @@ interface TrainingState {
   records: PersonalRecord[];
   chatHistory: ChatMessage[];
   statEntries: StatEntry[];
+  lastDeletedItem: DeletedBackup | null;
   isLoaded: boolean;
 
   // Acciones
@@ -41,6 +46,8 @@ interface TrainingState {
   addStatEntry: (entry: StatEntry) => Promise<void>;
   addStatEntries: (entries: StatEntry[]) => Promise<void>;
   deleteStatEntry: (id: string) => Promise<void>;
+  undoLastDelete: () => Promise<void>;
+  dismissLastDeleted: () => void;
   clearActiveWorkout: () => void;
   syncToCloud: () => Promise<boolean>;
   syncFromCloud: () => Promise<boolean>;
@@ -502,6 +509,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
   records: INITIAL_RECORDS,
   chatHistory: INITIAL_CHAT,
   statEntries: INITIAL_STAT_ENTRIES,
+  lastDeletedItem: null,
   isLoaded: false,
 
   loadState: async () => {
@@ -833,8 +841,16 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
 
   deleteWorkout: async (id) => {
     const keys = getStorageKeys(get().activeUserId);
-    const updated = get().workouts.filter((w) => w.id !== id);
-    set({ workouts: updated });
+    const list = get().workouts;
+    const idx = list.findIndex((w) => w.id === id);
+    const target = idx >= 0 ? list[idx] : null;
+    const updated = list.filter((w) => w.id !== id);
+    set({
+      workouts: updated,
+      lastDeletedItem: target
+        ? { kind: 'workout', item: target, index: idx, label: target.title }
+        : get().lastDeletedItem,
+    });
     await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updated));
     get().syncToCloud().catch(() => {});
   },
@@ -951,10 +967,43 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
 
   deleteStatEntry: async (id) => {
     const keys = getStorageKeys(get().activeUserId);
-    const updated = get().statEntries.filter((e) => e.id !== id);
-    set({ statEntries: updated });
+    const list = get().statEntries;
+    const idx = list.findIndex((e) => e.id === id);
+    const target = idx >= 0 ? list[idx] : null;
+    const updated = list.filter((e) => e.id !== id);
+    set({
+      statEntries: updated,
+      lastDeletedItem: target
+        ? { kind: 'stat', item: target, index: idx, label: target.name }
+        : get().lastDeletedItem,
+    });
     await AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(updated));
     get().syncToCloud().catch(() => {});
+  },
+
+  undoLastDelete: async () => {
+    const backup = get().lastDeletedItem;
+    if (!backup) return;
+    const keys = getStorageKeys(get().activeUserId);
+
+    if (backup.kind === 'workout') {
+      const current = [...get().workouts];
+      const insertAt = Math.min(Math.max(0, backup.index), current.length);
+      current.splice(insertAt, 0, backup.item);
+      set({ workouts: current, lastDeletedItem: null });
+      await AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(current));
+    } else {
+      const current = [...get().statEntries];
+      const insertAt = Math.min(Math.max(0, backup.index), current.length);
+      current.splice(insertAt, 0, backup.item);
+      set({ statEntries: current, lastDeletedItem: null });
+      await AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(current));
+    }
+    get().syncToCloud().catch(() => {});
+  },
+
+  dismissLastDeleted: () => {
+    set({ lastDeletedItem: null });
   },
 
   clearActiveWorkout: () => {

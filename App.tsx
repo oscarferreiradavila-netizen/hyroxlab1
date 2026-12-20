@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Sparkles, Dumbbell, CalendarDays, History, BarChart2, Settings } from 'lucide-react-native';
+import { Sparkles, Dumbbell, CalendarDays, History, BarChart2, Settings, RotateCcw, X } from 'lucide-react-native';
 import { useTrainingStore } from './src/store/useTrainingStore';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
@@ -17,7 +17,7 @@ type Tab = 'today' | 'workout' | 'calendar' | 'history' | 'stats' | 'settings';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<Tab>('today');
-  const { isLoaded, loadState, activeUserId, profile } = useTrainingStore();
+  const { isLoaded, loadState, activeUserId, profile, lastDeletedItem, undoLastDelete, dismissLastDeleted } = useTrainingStore();
 
   useEffect(() => {
     loadState();
@@ -57,6 +57,22 @@ export default function App() {
         {currentTab === 'stats' && <StatsScreen />}
         {currentTab === 'settings' && <SettingsScreen />}
       </View>
+
+      {/* BARRA FLOTANTE PARA DESHACER BORRADO */}
+      {lastDeletedItem && (
+        <View style={styles.undoBanner}>
+          <Text style={styles.undoBannerText} numberOfLines={1}>
+            Borrado: {lastDeletedItem.label}
+          </Text>
+          <TouchableOpacity style={styles.undoButton} onPress={undoLastDelete}>
+            <RotateCcw size={14} color="#0F172A" />
+            <Text style={styles.undoButtonText}>VOLVER ATRÁS</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.undoCloseBtn} onPress={dismissLastDeleted}>
+            <X size={16} color="#94A3B8" />
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* BARRA DE NAVEGACIÓN INFERIOR (ESTILO GYM) */}
       <View style={styles.tabBar}>
@@ -170,5 +186,38 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     color: '#F59E0B',
+  },
+  undoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    borderTopWidth: 1.5,
+    borderTopColor: '#F59E0B',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  undoBannerText: {
+    flex: 1,
+    color: '#F8FAFC',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  undoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#F59E0B',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  undoButtonText: {
+    color: '#0F172A',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  undoCloseBtn: {
+    padding: 4,
   },
 });
