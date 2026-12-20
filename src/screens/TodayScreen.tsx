@@ -9,8 +9,9 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
-import { Sparkles, Send, Play, Dumbbell, Zap, CheckCircle2, Clock, ShieldAlert } from 'lucide-react-native';
+import { Sparkles, Send, Play, Dumbbell, Zap, CheckCircle2, Clock, ShieldAlert, Camera, X } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { askGeminiCoach, testGeminiConnection } from '../services/geminiCoach';
 import { showAlert } from '../utils/alert';
@@ -33,7 +34,7 @@ interface TodayScreenProps {
 }
 
 export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
-  const { profile, workouts, statEntries, records, chatHistory, addChatMessage, setActiveWorkout, updateProfile } = useTrainingStore();
+  const { profile, workouts, statEntries, records, chatHistory, addChatMessage, setActiveWorkout, updateProfile, logManualWorkout } = useTrainingStore();
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [selectedDuration, setSelectedDuration] = useState<number>(45);
@@ -46,6 +47,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
   const [quickKeyText, setQuickKeyText] = useState(profile.geminiApiKey || '');
   const [isTestingKey, setIsTestingKey] = useState(false);
   const [isGeneratingAiBoard, setIsGeneratingAiBoard] = useState(false);
+  const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
 
   const handleSaveQuickKey = async () => {
@@ -151,17 +153,56 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
     generateWithAiIfConnected(selectedModalities, selectedDuration, true);
   };
 
-  const handleSendMessage = async () => {
-    if (!inputText.trim()) return;
+  const handlePickImage = () => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      showAlert('Disponible en la Web App', 'Abre HyroxLab en Safari/Chrome para subir fotos desde la galería o cámara.');
+      return;
+    }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = (ev: any) => {
+      const file = ev?.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        if (!dataUrl) return;
+        const img = new window.Image();
+        img.onload = () => {
+          const maxW = 1280;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            setAttachedImage(canvas.toDataURL('image/jpeg', 0.8));
+          } else {
+            setAttachedImage(dataUrl);
+          }
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  };
 
-    const userText = inputText.trim();
+  const handleSendMessage = async () => {
+    if (!inputText.trim() && !attachedImage) return;
+
+    const imageToSend = attachedImage;
+    const userText = inputText.trim() || 'Lee esta foto y créame exactamente este entrenamiento.';
     setInputText('');
+    setAttachedImage(null);
 
     // Agregar mensaje del usuario
     await addChatMessage({
       id: 'msg_' + Date.now(),
       sender: 'user',
-      text: userText,
+      text: imageToSend ? `📷 [Foto adjunta] ${userText}` : userText,
       timestamp: new Date().toISOString(),
     });
 
@@ -169,7 +210,15 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
 
     try {
-      const response = await askGeminiCoach(userText, profile, workouts, chatHistory, statEntries, records);
+      const response = await askGeminiCoach(
+        userText,
+        profile,
+        workouts,
+        chatHistory,
+        statEntries,
+        records,
+        imageToSend || undefined
+      );
 
       await addChatMessage({
         id: 'msg_' + Date.now(),
@@ -459,6 +508,54 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
                     {isCoach ? 'ENTRENADOR' : 'TÚ'}
                   </Text>
                   <Text style={styles.messageText}>{msg.text}</Text>
+                  {isCoach && msg.suggestedWorkout && (
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                      <TouchableOpacity
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 5,
+                          backgroundColor: '#F59E0B',
+                          paddingVertical: 8,
+                          borderRadius: 8,
+                        }}
+                        onPress={() => handleAcceptWorkout(msg.suggestedWorkout!)}
+                      >
+                        <Play size={13} color="#0F172A" fill="#0F172A" />
+                        <Text style={{ color: '#0F172A', fontSize: 11.5, fontWeight: '900' }}>
+                          EMPEZAR AHORA
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 5,
+                          backgroundColor: '#10B981',
+                          paddingVertical: 8,
+                          borderRadius: 8,
+                        }}
+                        onPress={async () => {
+                          await logManualWorkout({
+                            ...msg.suggestedWorkout!,
+                            id: 'log_ai_' + Date.now(),
+                            status: 'completed',
+                            completedAt: new Date().toISOString(),
+                          });
+                          showAlert('✅ Guardado en Historial', `"${msg.suggestedWorkout!.title}" se ha guardado como completado y sumado a tus estadísticas.`);
+                        }}
+                      >
+                        <CheckCircle2 size={13} color="#0F172A" />
+                        <Text style={{ color: '#0F172A', fontSize: 11.5, fontWeight: '900' }}>
+                          GUARDAR HECHO
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
                 </View>
               );
             })}
@@ -472,11 +569,53 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
         </View>
       </ScrollView>
 
+      {/* Vista previa de foto adjunta */}
+      {attachedImage && (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: '#1E293B',
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            borderTopWidth: 1,
+            borderTopColor: '#334155',
+            gap: 10,
+          }}
+        >
+          <Image
+            source={{ uri: attachedImage }}
+            style={{ width: 46, height: 46, borderRadius: 8, borderWidth: 1, borderColor: '#F59E0B' }}
+          />
+          <Text style={{ flex: 1, color: '#E2E8F0', fontSize: 12.5, fontWeight: '700' }}>
+            📷 Foto lista para crear el entrenamiento
+          </Text>
+          <TouchableOpacity onPress={() => setAttachedImage(null)} style={{ padding: 4 }}>
+            <X size={18} color="#94A3B8" />
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Input de Chat */}
       <View style={styles.inputContainer}>
+        <TouchableOpacity
+          style={{
+            backgroundColor: attachedImage ? '#F59E0B' : '#1E293B',
+            width: 42,
+            height: 42,
+            borderRadius: 21,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 1,
+            borderColor: attachedImage ? '#F59E0B' : '#334155',
+          }}
+          onPress={handlePickImage}
+        >
+          <Camera size={19} color={attachedImage ? '#0F172A' : '#38BDF8'} />
+        </TouchableOpacity>
         <TextInput
           style={styles.textInput}
-          placeholder="Ej: hoy solo 30 min, o cámbialo por remo..."
+          placeholder="Escribe o sube una foto 📷 del entreno..."
           placeholderTextColor="#64748B"
           value={inputText}
           onChangeText={setInputText}
@@ -484,9 +623,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
           returnKeyType="send"
         />
         <TouchableOpacity
-          style={[styles.sendButton, !inputText.trim() && styles.sendButtonDisabled]}
+          style={[styles.sendButton, !inputText.trim() && !attachedImage && styles.sendButtonDisabled]}
           onPress={handleSendMessage}
-          disabled={!inputText.trim() || isLoading}
+          disabled={(!inputText.trim() && !attachedImage) || isLoading}
         >
           <Send size={18} color="#0F172A" />
         </TouchableOpacity>

@@ -4,13 +4,16 @@ import { generatePrescribedWorkout, generateInitialAssessmentWorkout } from './w
 async function callGroqApi(
   apiKey: string,
   systemText: string,
-  messages: { role: 'user' | 'assistant'; content: string }[],
-  maxTokens = 1600
+  messages: { role: 'user' | 'assistant'; content: any }[],
+  maxTokens = 1600,
+  requireVision = false
 ): Promise<{ ok: boolean; model?: string; text?: string; error?: string }> {
   const cleanKey = apiKey.trim();
   try {
     // 1. Consultar dinámicamente qué modelos tiene activos esta cuenta en Groq
-    let candidates: string[] = ['llama-3.1-8b-instant'];
+    let candidates: string[] = requireVision
+      ? ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'llama-3.2-90b-vision-preview']
+      : ['llama-3.1-8b-instant'];
     try {
       const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
         headers: { Authorization: `Bearer ${cleanKey}` },
@@ -29,12 +32,17 @@ async function callGroqApi(
               !id.includes('safeguard')
           );
 
-        const sorted = [
-          ...available.filter((id) => id.includes('llama-3.3') || id.includes('llama-4')),
-          ...available.filter((id) => id.includes('llama-3.1-8b')),
-          ...available.filter((id) => id.includes('qwen') || id.includes('gpt-oss')),
-          ...available,
-        ];
+        const sorted = requireVision
+          ? [
+              ...available.filter((id) => id.includes('llama-4-scout') || id.includes('llama-4-maverick')),
+              ...available.filter((id) => id.includes('vision') || id.includes('llama-4')),
+            ]
+          : [
+              ...available.filter((id) => id.includes('llama-3.3') || id.includes('llama-4')),
+              ...available.filter((id) => id.includes('llama-3.1-8b')),
+              ...available.filter((id) => id.includes('qwen') || id.includes('gpt-oss')),
+              ...available,
+            ];
         const unique = Array.from(new Set(sorted));
         if (unique.length > 0) candidates = unique.slice(0, 4);
       }
@@ -230,10 +238,16 @@ export async function askGeminiCoach(
   recentWorkouts: Workout[],
   chatHistory: ChatMessage[],
   statEntries: StatEntry[] = [],
-  records: PersonalRecord[] = []
+  records: PersonalRecord[] = [],
+  imageDataUrl?: string
 ): Promise<{ text: string; workout?: Workout }> {
   // Si no hay API key guardada, usamos el motor algorítmico inteligente con memoria local
   if (!profile.geminiApiKey || profile.geminiApiKey.trim() === '') {
+    if (imageDataUrl) {
+      return {
+        text: 'Para leer fotos y crear automáticamente el entrenamiento de la imagen necesito que enlaces tu clave gratuita de Groq (o Gemini) arriba en "🔑 Enlazar IA".',
+      };
+    }
     return generateLocalFallbackResponse(userMessage, profile, recentWorkouts, statEntries);
   }
 
@@ -330,19 +344,30 @@ REGLAS VITALES E INQUEBRANTABLES:
    \`\`\`
 `;
 
+  const effectivePrompt = imageDataUrl
+    ? `${userMessage}\n\n[INSTRUCCIÓN DE IMAGEN]: Lee con atención todos los ejercicios, series, repeticiones, pesos, distancias, tiempos o datos de entrenamiento que aparecen en la foto/captura adjunta y genera exactamente ese mismo entrenamiento en el bloque JSON final para cargarlo en la pizarra.`
+    : userMessage;
+
   // Soporte directo para Groq (gsk_...) 100% gratis sin tarjeta
   if (apiKey.startsWith('gsk_')) {
+    const userContent: any = imageDataUrl
+      ? [
+          { type: 'text', text: effectivePrompt },
+          { type: 'image_url', image_url: { url: imageDataUrl } },
+        ]
+      : effectivePrompt;
+
     const groqMessages = [
       ...chatHistory
         .filter((m) => m.sender === 'user' || m.sender === 'coach')
-        .slice(-10)
+        .slice(-8)
         .map((m) => ({
           role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
           content: m.text,
         })),
-      { role: 'user' as const, content: userMessage },
+      { role: 'user' as const, content: userContent },
     ];
-    const groqRes = await callGroqApi(apiKey, systemInstruction, groqMessages, 2400);
+    const groqRes = await callGroqApi(apiKey, systemInstruction, groqMessages, 2400, Boolean(imageDataUrl));
     if (!groqRes.ok) {
       return generateLocalFallbackResponse(
         userMessage,
@@ -358,17 +383,30 @@ REGLAS VITALES E INQUEBRANTABLES:
   // Construir historial conversacional para que la IA recuerde mensajes anteriores
   const recentChatTurns = chatHistory
     .filter((m) => m.sender === 'user' || m.sender === 'coach')
-    .slice(-10)
+    .slice(-8)
     .map((m) => ({
       role: m.sender === 'user' ? 'user' : 'model',
-      parts: [{ text: m.text }],
+      parts: [{ text: m.text }] as any[],
     }));
+
+  const userParts: any[] = [{ text: effectivePrompt }];
+  if (imageDataUrl) {
+    const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (match) {
+      userParts.push({
+        inline_data: {
+          mime_type: match[1],
+          data: match[2],
+        },
+      });
+    }
+  }
 
   const conversationPayload = [
     ...recentChatTurns,
     {
       role: 'user',
-      parts: [{ text: userMessage }],
+      parts: userParts,
     },
   ];
 
