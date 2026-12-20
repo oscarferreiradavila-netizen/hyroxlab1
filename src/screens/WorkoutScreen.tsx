@@ -114,16 +114,12 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   }, [activeWorkout?.id]);
 
   useEffect(() => {
-    let interval: any = null;
-    if (isActive) {
-      interval = setInterval(() => {
-        setSeconds((s) => s + 1);
-      }, 1000);
-    } else if (!isActive && seconds !== 0) {
-      clearInterval(interval);
-    }
+    if (!isActive) return;
+    const interval = setInterval(() => {
+      setSeconds((s) => s + 1);
+    }, 1000);
     return () => clearInterval(interval);
-  }, [isActive, seconds]);
+  }, [isActive]);
 
   const formatTimer = (totalSec: number) => {
     const hrs = Math.floor(totalSec / 3600);
@@ -199,11 +195,11 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   };
 
   const getNextPendingSet = () => {
-    if (!activeWorkout) return null;
+    if (!activeWorkout || !Array.isArray(activeWorkout.blocks)) return null;
     let remainingCount = 0;
     let first: { bIdx: number; sIdx: number; set: WorkoutSet } | null = null;
     activeWorkout.blocks.forEach((blk, bIdx) => {
-      blk.sets.forEach((s, sIdx) => {
+      (Array.isArray(blk?.sets) ? blk.sets : []).forEach((s, sIdx) => {
         if (!s.completed) {
           remainingCount++;
           if (!first) first = { bIdx, sIdx, set: s };
@@ -1119,33 +1115,38 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
 
       {/* LISTA DE EJERCICIOS Y SERIES EN VIVO */}
       <ScrollView contentContainerStyle={styles.exerciseScroll}>
-        {activeWorkout.blocks.map((block, bIdx) => (
+        {(Array.isArray(activeWorkout.blocks) ? activeWorkout.blocks : []).map((block, bIdx) => (
           <View key={block.id || bIdx} style={styles.blockContainer}>
             <View style={styles.blockHeader}>
               <Text style={styles.blockTitleBadge}>
-                {block.rounds && block.rounds > 1 ? `${block.rounds} RONDAS` : block.blockType.toUpperCase()}
+                {block.rounds && block.rounds > 1
+                  ? `${block.rounds} RONDAS`
+                  : String(block.blockType || 'main').toUpperCase()}
               </Text>
-              <Text style={styles.blockTitle}>{block.title}</Text>
+              <Text style={styles.blockTitle}>{block.title || `Bloque ${bIdx + 1}`}</Text>
             </View>
 
             {block.instructions && (
               <Text style={styles.blockInstructionsText}>{block.instructions}</Text>
             )}
 
-            {block.sets.map((set, sIdx) => {
+            {(Array.isArray(block.sets) ? block.sets : []).map((set, sIdx) => {
               const currentWatts = set.actualWattsAvg ?? set.targetWatts;
               const currentWeight = set.actualWeightKg ?? set.targetWeightKg;
               const currentReps = set.actualReps ?? set.targetReps;
               const currentDist = set.actualDistanceM ?? set.targetDistanceM;
-              const currentDurationSec = set.actualDurationSec ?? set.targetDurationSec ?? 0;
+              const rawDuration = set.actualDurationSec ?? set.targetDurationSec ?? 0;
+              const currentDurationSec =
+                typeof rawDuration === 'number' && Number.isFinite(rawDuration) ? rawDuration : 0;
               const durMin = Math.floor(currentDurationSec / 60);
               const durSec = currentDurationSec % 60;
-              const isDone = set.completed;
+              const isDone = Boolean(set.completed);
+              const exName = String(set.exerciseName || 'Ejercicio');
               const isRowOrSki =
-                set.exerciseName.toLowerCase().includes('remo') ||
-                set.exerciseName.toLowerCase().includes('row') ||
-                set.exerciseName.toLowerCase().includes('ski');
-              const paceSec = wattsToRow500mSec(currentWatts) || 120;
+                exName.toLowerCase().includes('remo') ||
+                exName.toLowerCase().includes('row') ||
+                exName.toLowerCase().includes('ski');
+              const paceSec = wattsToRow500mSec(currentWatts ?? undefined) || 120;
               const paceMin = Math.floor(paceSec / 60);
               const paceRemSec = paceSec % 60;
 
@@ -1156,7 +1157,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                 >
                   <View style={styles.setCardTop}>
                     <View style={styles.setCardInfo}>
-                      <Text style={styles.setExerciseName}>{set.exerciseName}</Text>
+                      <Text style={styles.setExerciseName}>{exName}</Text>
                       {set.isNoImpactAlternative && (
                         <Text style={styles.noImpactTag}>ZERO IMPACT ALT</Text>
                       )}
@@ -1179,13 +1180,13 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                       <View style={styles.adjustRow}>
                         <TouchableOpacity
                           style={styles.adjustButtonSmall}
-                          onPress={() => handleAdjustWeight(bIdx, sIdx, currentWeight, -2.5)}
+                          onPress={() => handleAdjustWeight(bIdx, sIdx, currentWeight ?? undefined, -2.5)}
                         >
                           <Minus size={16} color="#F8FAFC" />
                         </TouchableOpacity>
                         <TextInput
                           style={styles.numericInputBox}
-                          value={currentWeight !== undefined ? currentWeight.toString() : ''}
+                          value={currentWeight != null ? String(currentWeight) : ''}
                           onChangeText={(txt) => {
                             const cleaned = txt.replace(',', '.');
                             const val = parseFloat(cleaned);
@@ -1199,7 +1200,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                         />
                         <TouchableOpacity
                           style={styles.adjustButtonSmall}
-                          onPress={() => handleAdjustWeight(bIdx, sIdx, currentWeight, +2.5)}
+                          onPress={() => handleAdjustWeight(bIdx, sIdx, currentWeight ?? undefined, +2.5)}
                         >
                           <Plus size={16} color="#F8FAFC" />
                         </TouchableOpacity>
@@ -1243,7 +1244,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                     </View>
 
                     {/* Control de Ritmo /500m (Remo/SkiErg) */}
-                    {set.targetWatts !== undefined && isRowOrSki && (
+                    {set.targetWatts != null && isRowOrSki && (
                       <View style={styles.metricAdjustBox}>
                         <Text style={styles.metricAdjustLabel}>RITMO (/500M)</Text>
                         <View style={styles.adjustRow}>
@@ -1291,7 +1292,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                             <Plus size={16} color="#F8FAFC" />
                           </TouchableOpacity>
                         </View>
-                        {currentWatts !== undefined && currentWatts > 0 && (
+                        {currentWatts != null && currentWatts > 0 && (
                           <Text style={{ fontSize: 11, fontWeight: '800', color: '#94A3B8', marginTop: 4 }}>
                             {currentWatts} W
                           </Text>
@@ -1300,19 +1301,19 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                     )}
 
                     {/* Control de Potencia (W) para Bici */}
-                    {set.targetWatts !== undefined && !isRowOrSki && (
+                    {set.targetWatts != null && !isRowOrSki && (
                       <View style={styles.metricAdjustBox}>
                         <Text style={styles.metricAdjustLabel}>POTENCIA (W)</Text>
                         <View style={styles.adjustRow}>
                           <TouchableOpacity
                             style={styles.adjustButtonSmall}
-                            onPress={() => handleAdjustWatts(bIdx, sIdx, currentWatts, -5)}
+                            onPress={() => handleAdjustWatts(bIdx, sIdx, currentWatts ?? undefined, -5)}
                           >
                             <Minus size={16} color="#F8FAFC" />
                           </TouchableOpacity>
                           <TextInput
                             style={[styles.numericInputBox, { color: '#38BDF8' }]}
-                            value={currentWatts !== undefined ? currentWatts.toString() : ''}
+                            value={currentWatts != null ? String(currentWatts) : ''}
                             onChangeText={(txt) => {
                               const val = parseInt(txt, 10);
                               updateActiveSet(bIdx, sIdx, {
@@ -1325,12 +1326,12 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                           />
                           <TouchableOpacity
                             style={styles.adjustButtonSmall}
-                            onPress={() => handleAdjustWatts(bIdx, sIdx, currentWatts, +5)}
+                            onPress={() => handleAdjustWatts(bIdx, sIdx, currentWatts ?? undefined, +5)}
                           >
                             <Plus size={16} color="#F8FAFC" />
                           </TouchableOpacity>
                         </View>
-                        {currentWatts !== undefined && currentWatts > 0 && (
+                        {currentWatts != null && currentWatts > 0 && (
                           <Text style={{ fontSize: 11, fontWeight: '800', color: '#94A3B8', marginTop: 4 }}>
                             ~{wattsToBikeKmh(currentWatts)} km/h
                           </Text>
@@ -1339,19 +1340,19 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                     )}
 
                     {/* Control de Reps */}
-                    {set.targetReps !== undefined && (
+                    {set.targetReps != null && (
                       <View style={styles.metricAdjustBox}>
                         <Text style={styles.metricAdjustLabel}>REPS</Text>
                         <View style={styles.adjustRow}>
                           <TouchableOpacity
                             style={styles.adjustButtonSmall}
-                            onPress={() => handleAdjustReps(bIdx, sIdx, currentReps, -1)}
+                            onPress={() => handleAdjustReps(bIdx, sIdx, currentReps ?? undefined, -1)}
                           >
                             <Minus size={16} color="#F8FAFC" />
                           </TouchableOpacity>
                           <TextInput
                             style={[styles.numericInputBox, { color: '#10B981' }]}
-                            value={currentReps !== undefined ? currentReps.toString() : ''}
+                            value={currentReps != null ? String(currentReps) : ''}
                             onChangeText={(txt) => {
                               const val = parseInt(txt, 10);
                               updateActiveSet(bIdx, sIdx, {
@@ -1364,7 +1365,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                           />
                           <TouchableOpacity
                             style={styles.adjustButtonSmall}
-                            onPress={() => handleAdjustReps(bIdx, sIdx, currentReps, +1)}
+                            onPress={() => handleAdjustReps(bIdx, sIdx, currentReps ?? undefined, +1)}
                           >
                             <Plus size={16} color="#F8FAFC" />
                           </TouchableOpacity>
@@ -1373,12 +1374,12 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                     )}
 
                     {/* Distancia editable */}
-                    {set.targetDistanceM !== undefined && (
+                    {set.targetDistanceM != null && (
                       <View style={styles.metricAdjustBox}>
                         <Text style={styles.metricAdjustLabel}>DISTANCIA (M)</Text>
                         <TextInput
                           style={[styles.numericInputBox, { color: '#CBD5E1', width: 76 }]}
-                          value={currentDist !== undefined ? currentDist.toString() : ''}
+                          value={currentDist != null ? String(currentDist) : ''}
                           onChangeText={(txt) => {
                             const val = parseInt(txt, 10);
                             updateActiveSet(bIdx, sIdx, {

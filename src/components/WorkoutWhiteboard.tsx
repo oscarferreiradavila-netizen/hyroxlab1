@@ -72,7 +72,7 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
 
       {/* BLOQUES EN LA PIZARRA (A, B, C...) */}
       <View style={styles.blocksList}>
-        {workout.blocks.map((block, bIdx) => {
+        {(Array.isArray(workout.blocks) ? workout.blocks : []).map((block, bIdx) => {
           const letter = LETTERS[bIdx] || `${bIdx + 1}`;
           return (
             <View key={block.id || bIdx} style={styles.blockSection}>
@@ -80,7 +80,7 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
                 <View style={styles.letterBadge}>
                   <Text style={styles.letterText}>{letter}</Text>
                 </View>
-                <Text style={styles.blockTitle}>{block.title}</Text>
+                <Text style={styles.blockTitle}>{block.title || `Bloque ${bIdx + 1}`}</Text>
                 {block.rounds && block.rounds > 1 && (
                   <View style={styles.roundsBadge}>
                     <Text style={styles.roundsText}>{block.rounds} RONDAS</Text>
@@ -93,14 +93,15 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
               ) : null}
 
               <View style={styles.setsContainer}>
-                {block.sets.map((s, sIdx) => {
+                {(Array.isArray(block.sets) ? block.sets : []).map((s, sIdx) => {
+                  const exName = String(s.exerciseName || 'Ejercicio');
                   const isBike =
-                    s.exerciseName.toLowerCase().includes('bici') ||
-                    s.exerciseName.toLowerCase().includes('bike');
+                    exName.toLowerCase().includes('bici') ||
+                    exName.toLowerCase().includes('bike');
                   const isRowOrSki =
-                    s.exerciseName.toLowerCase().includes('remo') ||
-                    s.exerciseName.toLowerCase().includes('row') ||
-                    s.exerciseName.toLowerCase().includes('ski');
+                    exName.toLowerCase().includes('remo') ||
+                    exName.toLowerCase().includes('row') ||
+                    exName.toLowerCase().includes('ski');
 
                   const wattsDisplay =
                     s.targetWatts && isBike
@@ -115,26 +116,26 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
                     <View key={s.id || sIdx} style={styles.setLine}>
                       <View style={styles.setLeft}>
                         <Text style={styles.setBullet}>•</Text>
-                        <Text style={styles.setName}>{s.exerciseName}</Text>
+                        <Text style={styles.setName}>{exName}</Text>
                         {s.isNoImpactAlternative && (
                           <ShieldAlert size={12} color="#F59E0B" style={{ marginLeft: 4 }} />
                         )}
                       </View>
 
                       <View style={styles.setTargets}>
-                        {s.targetDistanceM !== undefined && (
+                        {s.targetDistanceM != null && (
                           <Text style={styles.targetChip}>{s.targetDistanceM} m</Text>
                         )}
-                        {s.targetDurationSec !== undefined && (
+                        {s.targetDurationSec != null && (
                           <Text style={styles.targetChip}>
                             {Math.floor(s.targetDurationSec / 60)}:
                             {(s.targetDurationSec % 60).toString().padStart(2, '0')}
                           </Text>
                         )}
-                        {s.targetReps !== undefined && (
+                        {s.targetReps != null && (
                           <Text style={styles.targetChip}>{s.targetReps} reps</Text>
                         )}
-                        {s.targetWeightKg !== undefined && (
+                        {s.targetWeightKg != null && (
                           <Text style={[styles.targetChip, styles.targetWeight]}>
                             {s.targetWeightKg} kg
                           </Text>
@@ -149,7 +150,7 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
                             {s.targetPacePer100m}
                           </Text>
                         )}
-                        {s.targetRestSec !== undefined && (
+                        {s.targetRestSec != null && (
                           <Text style={styles.restText}>Desc: {s.targetRestSec}s</Text>
                         )}
                       </View>

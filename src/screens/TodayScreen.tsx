@@ -27,6 +27,7 @@ import {
 } from '../services/workoutGenerator';
 import { Workout, TrainingModality } from '../types/training';
 import { WorkoutWhiteboard } from '../components/WorkoutWhiteboard';
+import { normalizeWorkout } from '../utils/workoutNormalizer';
 
 const MODALITY_OPTIONS: { key: TrainingModality; label: string; emoji: string }[] = [
   { key: 'bike_erg', label: 'Bici', emoji: '🚴' },
@@ -255,9 +256,13 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
     }
   };
 
-  const handleAcceptWorkout = (workout: Workout) => {
-    setActiveWorkout(workout);
-    onStartWorkout(workout);
+  const handleAcceptWorkout = async (workout: Workout) => {
+    const activeCopy = normalizeWorkout({
+      ...workout,
+      status: 'in_progress',
+    });
+    await setActiveWorkout(activeCopy);
+    onStartWorkout(activeCopy);
   };
 
   return (
@@ -265,7 +270,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
-      <ScrollView ref={scrollViewRef} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollViewRef}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Cabecera */}
         <View style={styles.header}>
           <View>

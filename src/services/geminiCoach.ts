@@ -1,6 +1,7 @@
 import { Workout, UserProfile, ChatMessage, StatEntry, PersonalRecord } from '../types/training';
 import { generatePrescribedWorkout, generateInitialAssessmentWorkout } from './workoutGenerator';
 import { extractTextFromImageOcr } from '../utils/imageOcr';
+import { normalizeWorkout } from '../utils/workoutNormalizer';
 
 async function callGroqApi(
   apiKey: string,
@@ -182,7 +183,7 @@ function cleanDisplayText(input: string): string {
 }
 
 function extractBalancedJsonObject(raw: string): string | null {
-  const start = raw.search(/\{\s*"(?:title|modality|blocks)"\s*:/i);
+  const start = raw.search(/\{\s*"(?:title|modality|blocks|id|workout|durationMin|scheduledDate)"\s*:/i);
   if (start === -1) return null;
   let depth = 0;
   let inString = false;
@@ -213,44 +214,52 @@ function extractBalancedJsonObject(raw: string): string | null {
   return null;
 }
 
+function tryParseJsonLenient(candidate: string): any | null {
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    // Limpiar comentarios de línea y comas sobrantes típicas de respuestas LLM
+    const cleaned = candidate
+      .replace(/\/\/[^\n]*/g, '')
+      .replace(/,\s*([}\]])/g, '$1')
+      .trim();
+    try {
+      return JSON.parse(cleaned);
+    } catch {
+      return null;
+    }
+  }
+}
+
 function parseAiCoachResponse(rawContent: string, idPrefix: string): { text: string; workout?: Workout } {
-  const fencedMatch = rawContent.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  const candidateJson = fencedMatch?.[1] || extractBalancedJsonObject(rawContent);
+  const candidates: string[] = [];
+  const fencedRegex = /```(?:json)?\s*([\s\S]*?)\s*```/gi;
+  let match: RegExpExecArray | null;
+  while ((match = fencedRegex.exec(rawContent)) !== null) {
+    if (match[1]?.trim()) candidates.push(match[1].trim());
+  }
+  const balanced = extractBalancedJsonObject(rawContent);
+  if (balanced) candidates.push(balanced);
+
   let parsedWorkout: Workout | undefined = undefined;
 
-  if (candidateJson) {
-    try {
-      const rawJson = JSON.parse(candidateJson);
-      if (rawJson && Array.isArray(rawJson.blocks) && rawJson.blocks.length > 0) {
-        const validDate =
-          typeof rawJson.scheduledDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawJson.scheduledDate)
-            ? rawJson.scheduledDate
-            : new Date().toISOString().split('T')[0];
-        parsedWorkout = {
-          ...rawJson,
-          id: `${idPrefix}_${Date.now()}`,
-          status: 'planned',
-          scheduledDate: validDate,
-          generatedByAi: true,
-          blocks: rawJson.blocks.map((blk: any, bIdx: number) => ({
-            id: blk.id || `b_${bIdx + 1}`,
-            blockType: blk.blockType || 'main',
-            title: String(blk.title || `Bloque ${bIdx + 1}`),
-            instructions: blk.instructions ? cleanDisplayText(String(blk.instructions)) : undefined,
-            rounds: typeof blk.rounds === 'number' && blk.rounds > 0 ? blk.rounds : 1,
-            sets: Array.isArray(blk.sets)
-              ? blk.sets.map((s: any, sIdx: number) => ({
-                  ...s,
-                  id: s.id || `s_${bIdx}_${sIdx}`,
-                  exerciseName: String(s.exerciseName || 'Ejercicio'),
-                  completed: false,
-                }))
-              : [],
-          })),
-        };
-      }
-    } catch (err) {
-      console.warn('Could not parse workout JSON:', err);
+  for (const candidateJson of candidates) {
+    const parsed = tryParseJsonLenient(candidateJson);
+    const rawJson = parsed?.workout && typeof parsed.workout === 'object' ? parsed.workout : parsed;
+    if (rawJson && Array.isArray(rawJson.blocks) && rawJson.blocks.length > 0) {
+      const cleanedBlocks = rawJson.blocks.map((blk: any, bIdx: number) => ({
+        ...blk,
+        id: blk?.id || `b_${bIdx + 1}`,
+        instructions: blk?.instructions ? cleanDisplayText(String(blk.instructions)) : undefined,
+      }));
+      parsedWorkout = normalizeWorkout({
+        ...rawJson,
+        id: `${idPrefix}_${Date.now()}`,
+        status: 'planned',
+        generatedByAi: true,
+        blocks: cleanedBlocks,
+      });
+      break;
     }
   }
 

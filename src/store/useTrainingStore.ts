@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Workout, UserProfile, PersonalRecord, ChatMessage, WorkoutSet, StatEntry } from '../types/training';
 import { cloudSyncService } from '../services/cloudSyncService';
+import { normalizeWorkout } from '../utils/workoutNormalizer';
 
 export type AppUserId = 'oscar' | 'sara';
 
@@ -536,7 +537,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
         activeUserId: userId,
         profile: savedProfile ? JSON.parse(savedProfile) : defaultProf,
         workouts: savedWorkouts ? JSON.parse(savedWorkouts) : INITIAL_MOCK_WORKOUTS,
-        activeWorkout: savedActive ? JSON.parse(savedActive) : null,
+        activeWorkout: savedActive ? normalizeWorkout(JSON.parse(savedActive)) : null,
         records: savedRecords ? JSON.parse(savedRecords) : INITIAL_RECORDS,
         chatHistory: savedChat ? JSON.parse(savedChat) : INITIAL_CHAT,
         statEntries: savedStats ? JSON.parse(savedStats) : INITIAL_STAT_ENTRIES,
@@ -569,9 +570,10 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
 
   setActiveWorkout: async (workout) => {
     const keys = getStorageKeys(get().activeUserId);
-    set({ activeWorkout: workout });
-    if (workout) {
-      await AsyncStorage.setItem(keys.ACTIVE_WORKOUT, JSON.stringify(workout));
+    const sanitized = workout ? normalizeWorkout(workout) : null;
+    set({ activeWorkout: sanitized });
+    if (sanitized) {
+      await AsyncStorage.setItem(keys.ACTIVE_WORKOUT, JSON.stringify(sanitized));
     } else {
       await AsyncStorage.removeItem(keys.ACTIVE_WORKOUT);
     }
@@ -947,7 +949,8 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     get().syncToCloud().catch(() => {});
   },
 
-  logManualWorkout: async (workout) => {
+  logManualWorkout: async (rawWorkout) => {
+    const workout = normalizeWorkout({ ...rawWorkout, status: 'completed' });
     const keys = getStorageKeys(get().activeUserId);
     const updatedWorkouts = [workout, ...get().workouts].sort((a, b) =>
       b.scheduledDate.localeCompare(a.scheduledDate)
