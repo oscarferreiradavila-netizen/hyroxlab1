@@ -769,6 +769,12 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       });
       chatChanged = true;
     } else {
+      // Si completó un Test Mensual de Mejora o Hyrox, marcamos este mes como evaluado
+      if (completedWorkout.isMonthlyTest) {
+        updatedProfile = { ...updatedProfile, lastMonthlyTestCompletedMonth: todayIso.slice(0, 7) };
+        profileChanged = true;
+      }
+
       // Cada 3 entrenos completados avanzamos 1 semana de sobrecarga progresiva
       const completedCount = updatedWorkouts.filter((w) => w.status === 'completed' && !w.isAssessment).length;
       const nextWeek = Math.max(1, Math.floor(completedCount / 3) + 1);

@@ -15,7 +15,12 @@ import { Sparkles, Send, Play, Dumbbell, Zap, CheckCircle2, Clock, ShieldAlert, 
 import { useTrainingStore } from '../store/useTrainingStore';
 import { askGeminiCoach, testGeminiConnection } from '../services/geminiCoach';
 import { showAlert } from '../utils/alert';
-import { generateCombinedWorkout, generateInitialAssessmentWorkout } from '../services/workoutGenerator';
+import {
+  generateCombinedWorkout,
+  generateInitialAssessmentWorkout,
+  generateMonthlyImprovementTestWorkout,
+  generateMonthlyHyroxTestWorkout,
+} from '../services/workoutGenerator';
 import { Workout, TrainingModality } from '../types/training';
 import { WorkoutWhiteboard } from '../components/WorkoutWhiteboard';
 
@@ -278,6 +283,112 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
                 : profile.noImpactEnforced
                 ? 'NO IMPACTO ✏️'
                 : 'SIN LIMITACIONES ✏️'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* AVISO AUTOMÁTICO PRIMERA SEMANA DEL MES: TESTS DE MEJORA + TEST HYROX */}
+        {(() => {
+          const now = new Date();
+          const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+          const isFirstWeek = now.getDate() <= 7;
+          const alreadyDone = profile.lastMonthlyTestCompletedMonth === currentMonthKey;
+          const dismissed = profile.monthlyTestDismissedMonth === currentMonthKey;
+          if (!isFirstWeek || alreadyDone || dismissed) return null;
+
+          return (
+            <View
+              style={{
+                backgroundColor: '#1E293B',
+                borderRadius: 16,
+                padding: 15,
+                marginBottom: 18,
+                borderWidth: 2,
+                borderColor: '#F59E0B',
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '900', color: '#F59E0B', marginBottom: 5 }}>
+                🎯 PRIMERA SEMANA DEL MES — TESTS DE MEJORA
+              </Text>
+              <Text style={{ fontSize: 12.5, color: '#E2E8F0', lineHeight: 18, marginBottom: 12 }}>
+                Es la primera semana del mes ({currentMonthKey}). Haz tus tests para comparar tu evolución mes a mes en Hyrox, carrera, ergómetros y fuerza:
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#F59E0B',
+                    paddingVertical: 11,
+                    paddingHorizontal: 8,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                  }}
+                  onPress={() => handleAcceptWorkout(generateMonthlyHyroxTestWorkout(profile))}
+                >
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12, textAlign: 'center' }}>
+                    ⚡ TEST HYROX MENSUAL
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#10B981',
+                    paddingVertical: 11,
+                    paddingHorizontal: 8,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                  }}
+                  onPress={() => handleAcceptWorkout(generateMonthlyImprovementTestWorkout(profile))}
+                >
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12, textAlign: 'center' }}>
+                    📊 TEST FÍSICO MENSUAL
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              <TouchableOpacity
+                style={{ alignItems: 'center', paddingVertical: 4 }}
+                onPress={() => updateProfile({ monthlyTestDismissedMonth: currentMonthKey })}
+              >
+                <Text style={{ color: '#94A3B8', fontSize: 11.5, fontWeight: '700' }}>
+                  Recordármelo el mes que viene
+                </Text>
+              </TouchableOpacity>
+            </View>
+          );
+        })()}
+
+        {/* ACCESO RÁPIDO A TESTS DE MEJORA MENSUALES (CUALQUIER DÍA) */}
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
+          <TouchableOpacity
+            style={{
+              flex: 1,
+              backgroundColor: '#1E293B',
+              borderWidth: 1,
+              borderColor: '#F59E0B',
+              paddingVertical: 9,
+              borderRadius: 10,
+              alignItems: 'center',
+            }}
+            onPress={() => handleAcceptWorkout(generateMonthlyHyroxTestWorkout(profile))}
+          >
+            <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 11.5 }}>
+              ⚡ Hacer Test Hyrox
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={{
+              flex: 1,
+              backgroundColor: '#1E293B',
+              borderWidth: 1,
+              borderColor: '#38BDF8',
+              paddingVertical: 9,
+              borderRadius: 10,
+              alignItems: 'center',
+            }}
+            onPress={() => handleAcceptWorkout(generateMonthlyImprovementTestWorkout(profile))}
+          >
+            <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 11.5 }}>
+              📊 Hacer Test de Mejora
             </Text>
           </TouchableOpacity>
         </View>

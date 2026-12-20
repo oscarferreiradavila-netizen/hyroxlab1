@@ -89,6 +89,7 @@ export interface Workout {
   // Origen
   generatedByAi?: boolean;
   isAssessment?: boolean;
+  isMonthlyTest?: boolean;
   stravaId?: string;
   appleHealthId?: string;
   completedAt?: string;
@@ -114,6 +115,8 @@ export interface UserProfile {
   geminiApiKey?: string;
   stravaAccessToken?: string;
   assessmentCompleted?: boolean;
+  monthlyTestDismissedMonth?: string;
+  lastMonthlyTestCompletedMonth?: string;
   fitnessLevel?: 'principiante' | 'intermedio' | 'avanzado' | 'elite';
   progressionWeek?: number;
 }

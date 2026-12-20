@@ -658,3 +658,143 @@ export function generateInitialAssessmentWorkout(userProfile: UserProfile): Work
     ],
   };
 }
+
+/**
+ * Test mensual de mejora física (Remo 2.000m, Bici 10 min, Carrera 1 km si no hay restricción y Fuerza 5RM)
+ */
+export function generateMonthlyImprovementTestWorkout(userProfile: UserProfile): Workout {
+  const todayStr = new Date().toISOString().split('T')[0];
+  const canRun = !userProfile.noImpactEnforced && !(userProfile.limitations || []).some((l) => l.includes('impacto') || l.includes('Rodilla') || l.includes('Tobillo'));
+
+  return {
+    id: 'monthly_test_' + Date.now(),
+    title: `Test Mensual de Mejora (${todayStr.slice(0, 7)})`,
+    modality: canRun ? 'running' : 'rowing',
+    status: 'planned',
+    scheduledDate: todayStr,
+    durationMin: 45,
+    isMonthlyTest: true,
+    generatedByAi: false,
+    blocks: [
+      {
+        id: 'b_mt_warmup',
+        blockType: 'warmup',
+        title: '1. Calentamiento Progresivo',
+        instructions: '5 min suaves + 3 aceleraciones de 20s antes de los tests.',
+        sets: [
+          {
+            id: 's_mt_w1',
+            exerciseName: 'Movilidad + Bici / Trote Suave',
+            targetDurationSec: 300,
+            completed: false,
+          },
+        ],
+      },
+      {
+        id: 'b_mt_cardio',
+        blockType: 'main',
+        title: '2. Tests Mensuales de Motor y Ritmo',
+        instructions: 'Usa "Siguiente Estación" para medir tu tiempo exacto en cada prueba y compararlo mes a mes.',
+        sets: [
+          ...(canRun
+            ? [
+                {
+                  id: 's_mt_run1k',
+                  exerciseName: 'Carrera 1 km (Test Mensual)',
+                  targetDistanceM: 1000,
+                  targetRestSec: 180,
+                  completed: false,
+                },
+              ]
+            : []),
+          {
+            id: 's_mt_row2k',
+            exerciseName: '2.000m Remo (Gym)',
+            targetWatts: userProfile.rowFtpWatts,
+            targetDistanceM: 2000,
+            targetRestSec: 180,
+            completed: false,
+          },
+          {
+            id: 's_mt_bike',
+            exerciseName: '4 km BikeErg',
+            targetWatts: userProfile.bikeFtpWatts,
+            targetDistanceM: 4000,
+            targetRestSec: 120,
+            completed: false,
+          },
+        ],
+      },
+      {
+        id: 'b_mt_strength',
+        blockType: 'main',
+        title: '3. Chequeo Mensual de Fuerza (5RM)',
+        instructions: 'Busca tu mejor marca limpia a 5 repeticiones.',
+        sets: [
+          {
+            id: 's_mt_sq',
+            exerciseName: 'Sentadilla (Back Squat)',
+            targetWeightKg: Math.round(userProfile.weightKg * 0.85),
+            targetReps: 5,
+            completed: false,
+          },
+          {
+            id: 's_mt_bp',
+            exerciseName: 'Press Banca',
+            targetWeightKg: Math.round(userProfile.weightKg * 0.65),
+            targetReps: 5,
+            completed: false,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Test mensual oficial de Hyrox (8 x 1km Carrera + 8 Estaciones) para comparar tiempos mes a mes.
+ */
+export function generateMonthlyHyroxTestWorkout(userProfile: UserProfile): Workout {
+  const todayStr = new Date().toISOString().split('T')[0];
+  const canRun = !userProfile.noImpactEnforced && !(userProfile.limitations || []).some((l) => l.includes('impacto') || l.includes('Rodilla') || l.includes('Tobillo'));
+  const runLabel = (km: number) => (canRun ? `Carrera Km ${km}` : `BikeErg 2 km (Sust. Km ${km})`);
+  const runDist = canRun ? 1000 : 2000;
+
+  return {
+    id: 'monthly_hyrox_test_' + Date.now(),
+    title: `Test Mensual Hyrox (${todayStr.slice(0, 7)})`,
+    modality: 'hyrox_adapted',
+    status: 'planned',
+    scheduledDate: todayStr,
+    durationMin: 75,
+    isMonthlyTest: true,
+    generatedByAi: false,
+    blocks: [
+      {
+        id: 'b_mht_main',
+        blockType: 'for_time',
+        title: 'Test Hyrox Completo (Estación por Estación)',
+        instructions:
+          'Pulsa "Siguiente Estación" cada vez que acabes un km o una estación para guardar todos tus parciales en Estadísticas → Hyrox y compararlos mes a mes.',
+        sets: [
+          { id: 'ht_r1', exerciseName: runLabel(1), targetDistanceM: runDist, completed: false },
+          { id: 'ht_s1', exerciseName: 'SkiErg 1.000m', targetDistanceM: 1000, completed: false },
+          { id: 'ht_r2', exerciseName: runLabel(2), targetDistanceM: runDist, completed: false },
+          { id: 'ht_s2', exerciseName: 'Sled Push 50m', targetDistanceM: 50, completed: false },
+          { id: 'ht_r3', exerciseName: runLabel(3), targetDistanceM: runDist, completed: false },
+          { id: 'ht_s3', exerciseName: 'Sled Pull 50m', targetDistanceM: 50, completed: false },
+          { id: 'ht_r4', exerciseName: runLabel(4), targetDistanceM: runDist, completed: false },
+          { id: 'ht_s4', exerciseName: 'Burpee Broad Jump 80m', targetDistanceM: 80, completed: false },
+          { id: 'ht_r5', exerciseName: runLabel(5), targetDistanceM: runDist, completed: false },
+          { id: 'ht_s5', exerciseName: 'Remo 1.000m', targetDistanceM: 1000, targetWatts: userProfile.rowFtpWatts, completed: false },
+          { id: 'ht_r6', exerciseName: runLabel(6), targetDistanceM: runDist, completed: false },
+          { id: 'ht_s6', exerciseName: 'Farmers Carry 200m', targetDistanceM: 200, completed: false },
+          { id: 'ht_r7', exerciseName: runLabel(7), targetDistanceM: runDist, completed: false },
+          { id: 'ht_s7', exerciseName: 'Sandbag Lunges 100m', targetDistanceM: 100, completed: false },
+          { id: 'ht_r8', exerciseName: runLabel(8), targetDistanceM: runDist, completed: false },
+          { id: 'ht_s8', exerciseName: 'Wall Balls 100', targetReps: 100, completed: false },
+        ],
+      },
+    ],
+  };
+}
