@@ -65,7 +65,18 @@ const PRESETS: Record<StatCategory, string[]> = {
     'Snatch',
     'Thruster',
   ],
-  rowing: ['500m Remo', '1.000m Remo', '2.000m Remo', '5.000m Remo', '10.000m Remo'],
+  rowing: [
+    '500m Remo (Gym)',
+    '1.000m Remo (Gym)',
+    '2.000m Remo (Gym)',
+    '5.000m Remo (Gym)',
+    '10.000m Remo (Gym)',
+    '500m Remo (Casa)',
+    '1.000m Remo (Casa)',
+    '2.000m Remo (Casa)',
+    '5.000m Remo (Casa)',
+    '10.000m Remo (Casa)',
+  ],
   bike: ['1 km BikeErg', '4 km BikeErg', '10 km BikeErg', '20 km BikeErg', 'Test 20 min FTP'],
   swimming: ['100m Crol', '200m Crol', '400m Crol', '750m Crol', '1.000m Crol', '1.500m Crol'],
   running: ['400m Serie', '1 km', '5 km', '10 km', 'Media Maratón (21.1 km)', 'Maratón (42.2 km)'],
@@ -159,6 +170,8 @@ export const StatsScreen: React.FC = () => {
   const [igModalVisible, setIgModalVisible] = useState(false);
   const [igFormat, setIgFormat] = useState<IgFormat>('story');
   const [igImageUrl, setIgImageUrl] = useState<string | null>(null);
+  const [rowingLocation, setRowingLocation] = useState<'gym' | 'casa'>('gym');
+  const [rowingFilter, setRowingFilter] = useState<'all' | 'gym' | 'casa'>('all');
 
   // Formulario de nueva marca
   const [nameInput, setNameInput] = useState('');
@@ -229,10 +242,18 @@ export const StatsScreen: React.FC = () => {
     const secs = parseInt(timeSecInput, 10) || 0;
     const totalSec = mins * 60 + secs;
 
+    let finalName = nameInput.trim();
+    if (activeTab === 'rowing') {
+      const lower = finalName.toLowerCase();
+      if (!lower.includes('casa') && !lower.includes('gym')) {
+        finalName = `${finalName} (${rowingLocation === 'casa' ? 'Casa' : 'Gym'})`;
+      }
+    }
+
     const newEntry: StatEntry = {
       id: 'st_' + Date.now(),
       category: activeTab,
-      name: nameInput.trim(),
+      name: finalName,
       weightKg: weightInput ? parseFloat(weightInput.replace(',', '.')) : undefined,
       reps: repsInput ? parseInt(repsInput, 10) : undefined,
       distanceM: distanceInput ? parseInt(distanceInput, 10) : undefined,
@@ -356,10 +377,23 @@ export const StatsScreen: React.FC = () => {
   };
 
   const renderCategoryContent = (cat: StatCategory) => {
-    const entries = statEntries.filter((e) => e.category === cat);
+    const rawEntries = statEntries.filter((e) => e.category === cat);
+    const entries =
+      cat === 'rowing' && rowingFilter !== 'all'
+        ? rawEntries.filter((e) => {
+            const lower = e.name.toLowerCase();
+            if (rowingFilter === 'casa') return lower.includes('casa');
+            return !lower.includes('casa');
+          })
+        : rawEntries;
+
     const presets =
       cat === 'sports'
         ? Array.from(new Set([...(PRESETS[cat] || []), ...(profile.customSports || [])]))
+        : cat === 'rowing'
+        ? (PRESETS.rowing || []).filter((p) =>
+            rowingLocation === 'casa' ? p.includes('(Casa)') : p.includes('(Gym)')
+          )
         : PRESETS[cat] || [];
 
     // Nombres únicos registrados para poder filtrar el gráfico
@@ -431,6 +465,35 @@ export const StatsScreen: React.FC = () => {
 
     return (
       <View style={styles.categoryContainer}>
+        {/* FILTRO REMO CASA VS REMO GYM */}
+        {cat === 'rowing' && (
+          <View style={styles.hyroxModeToggleRow}>
+            {[
+              { key: 'all' as const, label: '📊 Todos' },
+              { key: 'gym' as const, label: '🏋️ Remo Gym' },
+              { key: 'casa' as const, label: '🏠 Remo Casa' },
+            ].map((f) => (
+              <TouchableOpacity
+                key={f.key}
+                style={[styles.hyroxModeBtn, rowingFilter === f.key && styles.hyroxModeBtnActive]}
+                onPress={() => {
+                  setRowingFilter(f.key);
+                  setSelectedChartName('');
+                }}
+              >
+                <Text
+                  style={[
+                    styles.hyroxModeBtnText,
+                    rowingFilter === f.key && styles.hyroxModeBtnTextActive,
+                  ]}
+                >
+                  {f.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         {/* GRÁFICOS DE MEJORA DE LA DISCIPLINA */}
         {uniqueNames.length > 0 && (
           <View style={styles.sectionCard}>
@@ -809,6 +872,42 @@ export const StatsScreen: React.FC = () => {
             />
           ) : (
             <>
+              {cat === 'rowing' && (
+                <View style={[styles.hyroxModeToggleRow, { marginBottom: 10 }]}>
+                  <TouchableOpacity
+                    style={[styles.hyroxModeBtn, rowingLocation === 'gym' && styles.hyroxModeBtnActive]}
+                    onPress={() => {
+                      setRowingLocation('gym');
+                      if (nameInput.includes('(Casa)')) setNameInput(nameInput.replace('(Casa)', '(Gym)'));
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.hyroxModeBtnText,
+                        rowingLocation === 'gym' && styles.hyroxModeBtnTextActive,
+                      ]}
+                    >
+                      🏋️ Remo Gym (Concept2)
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.hyroxModeBtn, rowingLocation === 'casa' && styles.hyroxModeBtnActive]}
+                    onPress={() => {
+                      setRowingLocation('casa');
+                      if (nameInput.includes('(Gym)')) setNameInput(nameInput.replace('(Gym)', '(Casa)'));
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.hyroxModeBtnText,
+                        rowingLocation === 'casa' && styles.hyroxModeBtnTextActive,
+                      ]}
+                    >
+                      🏠 Remo Casa
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
               <Text style={styles.presetsLabel}>Selección rápida (toca para rellenar):</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetsScroll}>
                 {presets.map((p) => (

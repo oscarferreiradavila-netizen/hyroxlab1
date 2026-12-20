@@ -47,7 +47,8 @@ export const GYM_VISUAL_EXERCISES: VisualExerciseItem[] = [
   { id: 'ex_ohp', name: 'Press Militar', shortName: 'Press Militar', group: 'Hombro', iconType: 'ohp' },
   { id: 'ex_bicep', name: 'Curl de Bíceps (Mancuernas)', shortName: 'Curl Bíceps', group: 'Brazos', iconType: 'bicep_curl' },
   { id: 'ex_tricep', name: 'Tríceps en Polea', shortName: 'Tríceps Polea', group: 'Brazos', subGroup: 'Máquinas', iconType: 'tricep_cable' },
-  { id: 'ex_row_erg', name: 'Remo Ergómetro (RowErg)', shortName: 'Remo Erg', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'row_erg' },
+  { id: 'ex_row_erg_gym', name: 'Remo Gym (RowErg)', shortName: 'Remo Gym', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'row_erg' },
+  { id: 'ex_row_erg_casa', name: 'Remo Casa', shortName: 'Remo Casa', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'row_erg' },
   { id: 'ex_bike_erg', name: 'BikeErg', shortName: 'BikeErg', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'bike_erg' },
   { id: 'ex_skierg', name: 'SkiErg', shortName: 'SkiErg', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'skierg' },
 ];
