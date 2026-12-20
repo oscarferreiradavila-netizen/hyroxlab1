@@ -93,6 +93,12 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [isAnalyzingFinish, setIsAnalyzingFinish] = useState(false);
 
   useEffect(() => {
+    setSeconds(0);
+    setLapStartSec(0);
+    setIsActive(false);
+  }, [activeWorkout?.id]);
+
+  useEffect(() => {
     let interval: any = null;
     if (isActive) {
       interval = setInterval(() => {

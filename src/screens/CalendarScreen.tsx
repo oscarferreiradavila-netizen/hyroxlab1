@@ -56,6 +56,25 @@ const MODALITIES: { key: TrainingModality; label: string; emoji: string }[] = [
   { key: 'other_sport', label: 'Deporte', emoji: '🏄' },
 ];
 
+const HYROX_PRESET_STATIONS: { name: string; dist?: number }[] = [
+  { name: 'Carrera Km 1', dist: 1000 },
+  { name: 'SkiErg 1.000m', dist: 1000 },
+  { name: 'Carrera Km 2', dist: 1000 },
+  { name: 'Sled Push 50m', dist: 50 },
+  { name: 'Carrera Km 3', dist: 1000 },
+  { name: 'Sled Pull 50m', dist: 50 },
+  { name: 'Carrera Km 4', dist: 1000 },
+  { name: 'Burpee Broad Jump 80m', dist: 80 },
+  { name: 'Carrera Km 5', dist: 1000 },
+  { name: 'Remo 1.000m', dist: 1000 },
+  { name: 'Carrera Km 6', dist: 1000 },
+  { name: 'Farmers Carry 200m', dist: 200 },
+  { name: 'Carrera Km 7', dist: 1000 },
+  { name: 'Sandbag Lunges 100m', dist: 100 },
+  { name: 'Carrera Km 8', dist: 1000 },
+  { name: 'Wall Balls 100' },
+];
+
 function toIsoDate(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
@@ -182,23 +201,84 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }
     setNewExDistM('');
   };
 
+  const handleLoadFullHyroxStations = () => {
+    const base = Date.now();
+    const sets: WorkoutSet[] = HYROX_PRESET_STATIONS.map((st, idx) => ({
+      id: `ps_hyx_${base}_${idx}`,
+      exerciseName: st.name,
+      targetDistanceM: st.dist,
+      actualDistanceM: st.dist,
+      completed: false,
+    }));
+    setPlanExercises(sets);
+    if (!planTitle.trim()) setPlanTitle('Hyrox Completo');
+  };
+
+  const handleQuickAddStation = (name: string, dist?: number) => {
+    setPlanExercises((prev) => [
+      ...prev,
+      {
+        id: 'ps_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        exerciseName: name,
+        targetDistanceM: dist,
+        actualDistanceM: dist,
+        completed: false,
+      },
+    ]);
+  };
+
   const handleSavePlannedWorkout = async () => {
     const mins = parseInt(planDuration, 10) || 45;
     const modInfo = MODALITIES.find((m) => m.key === planModality);
     const titleToUse = planTitle.trim() || `${modInfo?.label || 'Entreno'} Planificado`;
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(planDate.trim()) ? planDate.trim() : selectedDate;
 
-    const setsToSave: WorkoutSet[] =
-      planExercises.length > 0
-        ? planExercises
-        : [
-            {
-              id: 's_plan_' + Date.now(),
-              exerciseName: titleToUse,
-              targetDurationSec: mins * 60,
-              completed: false,
-            },
-          ];
+    // Si escribió un ejercicio en la casilla pero olvidó pulsar "+", lo añadimos automáticamente
+    const collectedExercises: WorkoutSet[] = [...planExercises];
+    if (newExName.trim()) {
+      const w = newExKg ? parseFloat(newExKg.replace(',', '.')) : undefined;
+      const r = newExReps ? parseInt(newExReps, 10) : undefined;
+      const d = newExDistM ? parseInt(newExDistM, 10) : undefined;
+      collectedExercises.push({
+        id: 'ps_' + Date.now() + '_auto',
+        exerciseName: newExName.trim(),
+        targetWeightKg: w,
+        actualWeightKg: w,
+        targetReps: r,
+        actualReps: r,
+        targetDistanceM: d,
+        actualDistanceM: d,
+        completed: false,
+      });
+    }
+
+    // Si no añadió ejercicios sueltos pero escribió varias estaciones en Notas (separadas por salto de línea, + o coma),
+    // las dividimos en estaciones independientes para poder medir el tiempo de cada una con "Siguiente Estación"
+    let setsToSave: WorkoutSet[] = collectedExercises;
+    if (setsToSave.length === 0 && planNotes.trim()) {
+      const parts = planNotes
+        .split(/[\n,+]+/)
+        .map((p) => p.trim())
+        .filter((p) => p.length > 0);
+      if (parts.length >= 2) {
+        setsToSave = parts.map((part, idx) => ({
+          id: `s_note_${Date.now()}_${idx}`,
+          exerciseName: part,
+          completed: false,
+        }));
+      }
+    }
+
+    if (setsToSave.length === 0) {
+      setsToSave = [
+        {
+          id: 's_plan_' + Date.now(),
+          exerciseName: titleToUse,
+          targetDurationSec: mins * 60,
+          completed: false,
+        },
+      ];
+    }
 
     if (editingWorkout) {
       const updated: Workout = {
@@ -544,8 +624,52 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }
                 })}
               </View>
 
-              {/* AÑADIR O QUITAR EJERCICIOS DEL ENTRENO */}
-              <Text style={styles.inputLabel}>EJERCICIOS ({planExercises.length}) — AÑADE LO QUE QUIERAS:</Text>
+              {/* AÑADIR O QUITAR EJERCICIOS / ESTACIONES DEL ENTRENO */}
+              <Text style={styles.inputLabel}>
+                ESTACIONES / EJERCICIOS ({planExercises.length}) — CADA UNO TENDRÁ SU TIEMPO:
+              </Text>
+              {planModality === 'hyrox_adapted' && (
+                <View style={{ marginBottom: 8 }}>
+                  <TouchableOpacity
+                    style={{
+                      backgroundColor: 'rgba(245, 158, 11, 0.18)',
+                      borderWidth: 1,
+                      borderColor: '#F59E0B',
+                      borderRadius: 9,
+                      paddingVertical: 8,
+                      paddingHorizontal: 10,
+                      alignItems: 'center',
+                      marginBottom: 6,
+                    }}
+                    onPress={handleLoadFullHyroxStations}
+                  >
+                    <Text style={{ color: '#F59E0B', fontSize: 12, fontWeight: '900' }}>
+                      ⚡ CARGAR 16 ESTACIONES HYROX (8 KM + 8 EST.)
+                    </Text>
+                  </TouchableOpacity>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {[
+                      { label: '+1 Km Carrera', name: `Carrera Km ${planExercises.filter((e) => e.exerciseName.toLowerCase().includes('carrera')).length + 1}`, dist: 1000 },
+                      { label: '+SkiErg', name: 'SkiErg 1.000m', dist: 1000 },
+                      { label: '+Sled Push', name: 'Sled Push 50m', dist: 50 },
+                      { label: '+Sled Pull', name: 'Sled Pull 50m', dist: 50 },
+                      { label: '+Burpees', name: 'Burpee Broad Jump 80m', dist: 80 },
+                      { label: '+Remo 1k', name: 'Remo 1.000m', dist: 1000 },
+                      { label: '+Farmers', name: 'Farmers Carry 200m', dist: 200 },
+                      { label: '+Lunges', name: 'Sandbag Lunges 100m', dist: 100 },
+                      { label: '+Wall Balls', name: 'Wall Balls 100' },
+                    ].map((chip) => (
+                      <TouchableOpacity
+                        key={chip.label}
+                        style={[styles.modChip, { marginRight: 6 }]}
+                        onPress={() => handleQuickAddStation(chip.name, chip.dist)}
+                      >
+                        <Text style={styles.modChipText}>{chip.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
               {planExercises.map((ex, idx) => (
                 <View
                   key={ex.id || idx}
