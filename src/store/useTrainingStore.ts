@@ -802,10 +802,62 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       });
       chatChanged = true;
     } else {
-      // Si completó un Test Mensual de Mejora o Hyrox, marcamos este mes como evaluado
+      // Si completó un Test Mensual de Mejora o Hyrox, marcamos este mes como evaluado y actualizamos sus marcas base
       if (completedWorkout.isMonthlyTest) {
         updatedProfile = { ...updatedProfile, lastMonthlyTestCompletedMonth: todayIso.slice(0, 7) };
         profileChanged = true;
+
+        const allSets = completedWorkout.blocks.flatMap((b) => b.sets).filter((s) => s.completed);
+        let swim400Sec = 0;
+        let swim200Sec = 0;
+
+        for (const s of allSets) {
+          const exLower = s.exerciseName.toLowerCase();
+          const dur = s.actualDurationSec ?? s.targetDurationSec ?? 0;
+          const watts = s.actualWattsAvg ?? s.targetWatts ?? 0;
+
+          // Remo 2.000m -> actualiza row2000mBestSec y rowFtpWatts
+          if (exLower.includes('2.000m') && exLower.includes('remo')) {
+            if (dur > 0) {
+              updatedProfile.row2000mBestSec = dur;
+              if (!watts) {
+                const pacePerMeter = dur / 2000;
+                updatedProfile.rowFtpWatts = Math.round(2.8 / Math.pow(pacePerMeter, 3));
+              }
+            }
+            if (watts > 0) {
+              updatedProfile.rowFtpWatts = watts;
+            }
+          }
+
+          // Bici FTP 20 min -> FTP = W * 0.95
+          if (exLower.includes('ftp 20') && watts > 0) {
+            updatedProfile.bikeFtpWatts = Math.round(watts * 0.95);
+          }
+
+          // Natación CSS: 400m y 200m
+          if (exLower.includes('400m') && exLower.includes('css') && dur > 0) {
+            swim400Sec = dur;
+          }
+          if (exLower.includes('200m') && exLower.includes('css') && dur > 0) {
+            swim200Sec = dur;
+          }
+        }
+
+        if (swim400Sec > swim200Sec && swim200Sec > 0) {
+          const css100Sec = Math.round((swim400Sec - swim200Sec) / 2);
+          updatedProfile.swimCssPace100mSec = css100Sec;
+          newStatEntries.unshift({
+            id: 'st_auto_css_' + Date.now(),
+            category: 'swimming',
+            name: 'Test CSS Natación (/100m)',
+            distanceM: 100,
+            durationSec: css100Sec,
+            notes: `400m: ${Math.floor(swim400Sec / 60)}:${(swim400Sec % 60).toString().padStart(2, '0')} | 200m: ${Math.floor(swim200Sec / 60)}:${(swim200Sec % 60).toString().padStart(2, '0')}`,
+            date: todayIso,
+          });
+          statsChanged = true;
+        }
       }
 
       // Cada 3 entrenos completados avanzamos 1 semana de sobrecarga progresiva

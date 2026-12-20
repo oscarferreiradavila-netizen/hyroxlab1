@@ -848,3 +848,166 @@ export function generateHyroxPftTestWorkout(userProfile: UserProfile): Workout {
 export function generateMonthlyHyroxTestWorkout(userProfile: UserProfile): Workout {
   return generateHyroxHalfSimTestWorkout(userProfile);
 }
+
+/**
+ * Test de 2.000m en Remo (Ergómetro): estándar de oro para ritmo /500m y potencia base.
+ */
+export function generateRow2000mTestWorkout(userProfile: UserProfile): Workout {
+  const todayStr = new Date().toISOString().split('T')[0];
+  return {
+    id: 'test_row2k_' + Date.now(),
+    title: `Test Remo 2.000m (${todayStr.slice(0, 7)})`,
+    modality: 'rowing',
+    status: 'planned',
+    scheduledDate: todayStr,
+    durationMin: 25,
+    isMonthlyTest: true,
+    generatedByAi: false,
+    blocks: [
+      {
+        id: 'b_row2k_w',
+        blockType: 'warmup',
+        title: '1. Calentamiento Remo',
+        instructions: '8 min suaves + 3 salidas cortas de 10 paladas a ritmo de test.',
+        sets: [
+          {
+            id: 's_row2k_w',
+            exerciseName: 'Remo Suave + Progresivos',
+            targetDurationSec: 480,
+            targetWatts: Math.round(userProfile.rowFtpWatts * 0.65),
+            completed: false,
+          },
+        ],
+      },
+      {
+        id: 'b_row2k_m',
+        blockType: 'for_time',
+        title: '2. Test Oficial 2.000m (Máximo ritmo sostenible)',
+        instructions:
+          'Rema 2.000 m al máximo ritmo constante que puedas sostener. Apunta el tiempo total y vatios medios; calculará tu ritmo /500m para tus series.',
+        sets: [
+          {
+            id: 's_row2k_main',
+            exerciseName: '2.000m Remo (Gym)',
+            targetDistanceM: 2000,
+            targetWatts: userProfile.rowFtpWatts,
+            completed: false,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Test FTP 20 min en Bici Indoor: 5 min de vaciado + 20 min a máxima potencia constante (FTP = W × 0,95).
+ */
+export function generateBikeFtp20TestWorkout(userProfile: UserProfile): Workout {
+  const todayStr = new Date().toISOString().split('T')[0];
+  return {
+    id: 'test_bike_ftp_' + Date.now(),
+    title: `Test Bici FTP 20 min (${todayStr.slice(0, 7)})`,
+    modality: 'bike_erg',
+    status: 'planned',
+    scheduledDate: todayStr,
+    durationMin: 45,
+    isMonthlyTest: true,
+    generatedByAi: false,
+    blocks: [
+      {
+        id: 'b_ftp_w',
+        blockType: 'warmup',
+        title: '1. Calentamiento + Vaciado de 5 min',
+        instructions: 'Calienta 10 min suaves, haz 5 min duros para vaciar reservas anaeróbicas y descansa 5 min muy suave antes del test.',
+        sets: [
+          {
+            id: 's_ftp_w1',
+            exerciseName: 'BikeErg Calentamiento 10 min',
+            targetDurationSec: 600,
+            targetWatts: Math.round(userProfile.bikeFtpWatts * 0.6),
+            completed: false,
+          },
+          {
+            id: 's_ftp_w2',
+            exerciseName: 'BikeErg Vaciado 5 min Duros',
+            targetDurationSec: 300,
+            targetWatts: Math.round(userProfile.bikeFtpWatts * 1.08),
+            targetRestSec: 300,
+            completed: false,
+          },
+        ],
+      },
+      {
+        id: 'b_ftp_main',
+        blockType: 'main',
+        title: '2. Test FTP 20 min (Máxima potencia constante)',
+        instructions:
+          'Pedalea 20 min a la máxima potencia constante posible. Tu FTP se calculará automáticamente como: Potencia media × 0,95.',
+        sets: [
+          {
+            id: 's_ftp_20',
+            exerciseName: 'Test FTP 20 min BikeErg',
+            targetDurationSec: 1200,
+            targetWatts: Math.round(userProfile.bikeFtpWatts / 0.95),
+            completed: false,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Test CSS Natación (Velocidad Crítica de Nado): 400m a tope + descanso 10-15 min + 200m a tope.
+ */
+export function generateSwimCssTestWorkout(): Workout {
+  const todayStr = new Date().toISOString().split('T')[0];
+  return {
+    id: 'test_swim_css_' + Date.now(),
+    title: `Test Natación CSS (${todayStr.slice(0, 7)})`,
+    modality: 'swimming',
+    status: 'planned',
+    scheduledDate: todayStr,
+    durationMin: 35,
+    isMonthlyTest: true,
+    generatedByAi: false,
+    blocks: [
+      {
+        id: 'b_css_w',
+        blockType: 'warmup',
+        title: '1. Calentamiento en Piscina',
+        instructions: '200m crol muy suave + 4x50m progresivos.',
+        sets: [
+          {
+            id: 's_css_w',
+            exerciseName: 'Calentamiento Piscina 400m',
+            targetDistanceM: 400,
+            completed: false,
+          },
+        ],
+      },
+      {
+        id: 'b_css_main',
+        blockType: 'main',
+        title: '2. Test CSS: 400m a tope + 200m a tope',
+        instructions:
+          'Nada 400m a tope, descansa 10-15 min suave y nada 200m a tope. La app calculará tu ritmo CSS por cada 100m.',
+        sets: [
+          {
+            id: 's_css_400',
+            exerciseName: '400m Crol (Test CSS)',
+            targetDistanceM: 400,
+            targetRestSec: 720,
+            completed: false,
+          },
+          {
+            id: 's_css_200',
+            exerciseName: '200m Crol (Test CSS)',
+            targetDistanceM: 200,
+            completed: false,
+          },
+        ],
+      },
+    ],
+  };
+}

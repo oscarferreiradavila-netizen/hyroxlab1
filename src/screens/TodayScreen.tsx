@@ -21,6 +21,9 @@ import {
   generateMonthlyImprovementTestWorkout,
   generateHyroxHalfSimTestWorkout,
   generateHyroxPftTestWorkout,
+  generateRow2000mTestWorkout,
+  generateBikeFtp20TestWorkout,
+  generateSwimCssTestWorkout,
 } from '../services/workoutGenerator';
 import { Workout, TrainingModality } from '../types/training';
 import { WorkoutWhiteboard } from '../components/WorkoutWhiteboard';
@@ -314,10 +317,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
               <Text style={{ fontSize: 12.5, color: '#E2E8F0', lineHeight: 18, marginBottom: 12 }}>
                 Es la primera semana del mes ({currentMonthKey}). Haz tus tests para comparar tu evolución mes a mes en Hyrox, carrera, ergómetros y fuerza:
               </Text>
-              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                 <TouchableOpacity
                   style={{
-                    flex: 1,
+                    flexBasis: '48%',
+                    flexGrow: 1,
                     backgroundColor: '#F59E0B',
                     paddingVertical: 10,
                     paddingHorizontal: 6,
@@ -332,8 +336,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={{
-                    flex: 1,
-                    backgroundColor: '#38BDF8',
+                    flexBasis: '48%',
+                    flexGrow: 1,
+                    backgroundColor: '#10B981',
                     paddingVertical: 10,
                     paddingHorizontal: 6,
                     borderRadius: 10,
@@ -347,17 +352,50 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={{
-                    flex: 1,
-                    backgroundColor: '#10B981',
-                    paddingVertical: 10,
+                    flexBasis: '31%',
+                    flexGrow: 1,
+                    backgroundColor: '#38BDF8',
+                    paddingVertical: 9,
                     paddingHorizontal: 6,
                     borderRadius: 10,
                     alignItems: 'center',
                   }}
-                  onPress={() => handleAcceptWorkout(generateMonthlyImprovementTestWorkout(profile))}
+                  onPress={() => handleAcceptWorkout(generateRow2000mTestWorkout(profile))}
                 >
-                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 11, textAlign: 'center' }}>
-                    📊 TEST FÍSICO
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 10.5, textAlign: 'center' }}>
+                    🚣 REMO 2.000m
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    flexBasis: '31%',
+                    flexGrow: 1,
+                    backgroundColor: '#38BDF8',
+                    paddingVertical: 9,
+                    paddingHorizontal: 6,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                  }}
+                  onPress={() => handleAcceptWorkout(generateBikeFtp20TestWorkout(profile))}
+                >
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 10.5, textAlign: 'center' }}>
+                    🚴 BICI FTP 20'
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    flexBasis: '31%',
+                    flexGrow: 1,
+                    backgroundColor: '#38BDF8',
+                    paddingVertical: 9,
+                    paddingHorizontal: 6,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                  }}
+                  onPress={() => handleAcceptWorkout(generateSwimCssTestWorkout())}
+                >
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 10.5, textAlign: 'center' }}>
+                    🏊 NATACIÓN CSS
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -373,57 +411,101 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
           );
         })()}
 
-        {/* ACCESO RÁPIDO A TESTS DE MEJORA MENSUALES (CUALQUIER DÍA) */}
-        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 16 }}>
-          <TouchableOpacity
-            style={{
-              flex: 1,
-              backgroundColor: '#1E293B',
-              borderWidth: 1,
-              borderColor: '#F59E0B',
-              paddingVertical: 9,
-              borderRadius: 10,
-              alignItems: 'center',
-            }}
-            onPress={() => handleAcceptWorkout(generateHyroxHalfSimTestWorkout(profile))}
-          >
-            <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 11 }}>
-              ⚡ Half-Sim
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={{
-              flex: 1,
-              backgroundColor: '#1E293B',
-              borderWidth: 1,
-              borderColor: '#10B981',
-              paddingVertical: 9,
-              borderRadius: 10,
-              alignItems: 'center',
-            }}
-            onPress={() => handleAcceptWorkout(generateHyroxPftTestWorkout(profile))}
-          >
-            <Text style={{ color: '#10B981', fontWeight: '800', fontSize: 11 }}>
-              🏅 HYROX PFT
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={{
-              flex: 1,
-              backgroundColor: '#1E293B',
-              borderWidth: 1,
-              borderColor: '#38BDF8',
-              paddingVertical: 9,
-              borderRadius: 10,
-              alignItems: 'center',
-            }}
-            onPress={() => handleAcceptWorkout(generateMonthlyImprovementTestWorkout(profile))}
-          >
-            <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 11 }}>
-              📊 Test Físico
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {/* ACCESO RÁPIDO A TESTS OFICIALES DE MEJORA (CUALQUIER DÍA) */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#1E293B',
+                borderWidth: 1,
+                borderColor: '#F59E0B',
+                paddingVertical: 8,
+                paddingHorizontal: 11,
+                borderRadius: 10,
+              }}
+              onPress={() => handleAcceptWorkout(generateHyroxHalfSimTestWorkout(profile))}
+            >
+              <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 11.5 }}>
+                ⚡ Half-Sim
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#1E293B',
+                borderWidth: 1,
+                borderColor: '#10B981',
+                paddingVertical: 8,
+                paddingHorizontal: 11,
+                borderRadius: 10,
+              }}
+              onPress={() => handleAcceptWorkout(generateHyroxPftTestWorkout(profile))}
+            >
+              <Text style={{ color: '#10B981', fontWeight: '800', fontSize: 11.5 }}>
+                🏅 HYROX PFT
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#1E293B',
+                borderWidth: 1,
+                borderColor: '#38BDF8',
+                paddingVertical: 8,
+                paddingHorizontal: 11,
+                borderRadius: 10,
+              }}
+              onPress={() => handleAcceptWorkout(generateRow2000mTestWorkout(profile))}
+            >
+              <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 11.5 }}>
+                🚣 Remo 2.000m
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#1E293B',
+                borderWidth: 1,
+                borderColor: '#38BDF8',
+                paddingVertical: 8,
+                paddingHorizontal: 11,
+                borderRadius: 10,
+              }}
+              onPress={() => handleAcceptWorkout(generateBikeFtp20TestWorkout(profile))}
+            >
+              <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 11.5 }}>
+                🚴 Bici FTP 20'
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#1E293B',
+                borderWidth: 1,
+                borderColor: '#38BDF8',
+                paddingVertical: 8,
+                paddingHorizontal: 11,
+                borderRadius: 10,
+              }}
+              onPress={() => handleAcceptWorkout(generateSwimCssTestWorkout())}
+            >
+              <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 11.5 }}>
+                🏊 Natación CSS
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#1E293B',
+                borderWidth: 1,
+                borderColor: '#94A3B8',
+                paddingVertical: 8,
+                paddingHorizontal: 11,
+                borderRadius: 10,
+              }}
+              onPress={() => handleAcceptWorkout(generateMonthlyImprovementTestWorkout(profile))}
+            >
+              <Text style={{ color: '#CBD5E1', fontWeight: '800', fontSize: 11.5 }}>
+                📊 Completo
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
 
         {/* TEST DE NIVEL INICIAL DEL ENTRENADOR PERSONAL */}
         {!profile.assessmentCompleted && (
