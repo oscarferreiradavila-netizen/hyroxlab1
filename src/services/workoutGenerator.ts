@@ -752,49 +752,99 @@ export function generateMonthlyImprovementTestWorkout(userProfile: UserProfile):
 }
 
 /**
- * Test mensual oficial de Hyrox (8 x 1km Carrera + 8 Estaciones) para comparar tiempos mes a mes.
+ * HYROX Half-Sim: 8 x 500m carrera + mitad de las 8 estaciones oficiales.
+ * Multiplicar el tiempo total por 2.10 - 2.20 estima tu marca en Hyrox completo.
  */
-export function generateMonthlyHyroxTestWorkout(userProfile: UserProfile): Workout {
+export function generateHyroxHalfSimTestWorkout(userProfile: UserProfile): Workout {
   const todayStr = new Date().toISOString().split('T')[0];
-  const canRun = !userProfile.noImpactEnforced && !(userProfile.limitations || []).some((l) => l.includes('impacto') || l.includes('Rodilla') || l.includes('Tobillo'));
-  const runLabel = (km: number) => (canRun ? `Carrera Km ${km}` : `BikeErg 2 km (Sust. Km ${km})`);
-  const runDist = canRun ? 1000 : 2000;
+  const canRun =
+    !userProfile.noImpactEnforced &&
+    !(userProfile.limitations || []).some((l) => l.includes('impacto') || l.includes('Rodilla') || l.includes('Tobillo'));
+  const runLabel = (n: number) => (canRun ? `Carrera 500m (${n}/8)` : `BikeErg 1.000m (Sust. ${n}/8)`);
+  const runDist = canRun ? 500 : 1000;
 
   return {
-    id: 'monthly_hyrox_test_' + Date.now(),
-    title: `Test Mensual Hyrox (${todayStr.slice(0, 7)})`,
+    id: 'hyrox_half_sim_' + Date.now(),
+    title: `HYROX Half-Sim (${todayStr.slice(0, 7)})`,
     modality: 'hyrox_adapted',
     status: 'planned',
     scheduledDate: todayStr,
-    durationMin: 75,
+    durationMin: 40,
     isMonthlyTest: true,
     generatedByAi: false,
     blocks: [
       {
-        id: 'b_mht_main',
+        id: 'b_hsim_main',
         blockType: 'for_time',
-        title: 'Test Hyrox Completo (Estación por Estación)',
+        title: 'HYROX Half-Sim (50% Distancia Oficial)',
         instructions:
-          'Pulsa "Siguiente Estación" cada vez que acabes un km o una estación para guardar todos tus parciales en Estadísticas → Hyrox y compararlos mes a mes.',
+          'Pulsa "Siguiente Estación" en cada tramo. Al finalizar multiplicaremos tu tiempo por 2,10–2,20 para estimar tu marca real de Hyrox completo.',
         sets: [
-          { id: 'ht_r1', exerciseName: runLabel(1), targetDistanceM: runDist, completed: false },
-          { id: 'ht_s1', exerciseName: 'SkiErg 1.000m', targetDistanceM: 1000, completed: false },
-          { id: 'ht_r2', exerciseName: runLabel(2), targetDistanceM: runDist, completed: false },
-          { id: 'ht_s2', exerciseName: 'Sled Push 50m', targetDistanceM: 50, completed: false },
-          { id: 'ht_r3', exerciseName: runLabel(3), targetDistanceM: runDist, completed: false },
-          { id: 'ht_s3', exerciseName: 'Sled Pull 50m', targetDistanceM: 50, completed: false },
-          { id: 'ht_r4', exerciseName: runLabel(4), targetDistanceM: runDist, completed: false },
-          { id: 'ht_s4', exerciseName: 'Burpee Broad Jump 80m', targetDistanceM: 80, completed: false },
-          { id: 'ht_r5', exerciseName: runLabel(5), targetDistanceM: runDist, completed: false },
-          { id: 'ht_s5', exerciseName: 'Remo 1.000m', targetDistanceM: 1000, targetWatts: userProfile.rowFtpWatts, completed: false },
-          { id: 'ht_r6', exerciseName: runLabel(6), targetDistanceM: runDist, completed: false },
-          { id: 'ht_s6', exerciseName: 'Farmers Carry 200m', targetDistanceM: 200, completed: false },
-          { id: 'ht_r7', exerciseName: runLabel(7), targetDistanceM: runDist, completed: false },
-          { id: 'ht_s7', exerciseName: 'Sandbag Lunges 100m', targetDistanceM: 100, completed: false },
-          { id: 'ht_r8', exerciseName: runLabel(8), targetDistanceM: runDist, completed: false },
-          { id: 'ht_s8', exerciseName: 'Wall Balls 100', targetReps: 100, completed: false },
+          { id: 'hs_r1', exerciseName: runLabel(1), targetDistanceM: runDist, completed: false },
+          { id: 'hs_s1', exerciseName: 'SkiErg 500m (Half-Sim)', targetDistanceM: 500, completed: false },
+          { id: 'hs_r2', exerciseName: runLabel(2), targetDistanceM: runDist, completed: false },
+          { id: 'hs_s2', exerciseName: 'Sled Push 25m (Half-Sim)', targetDistanceM: 25, completed: false },
+          { id: 'hs_r3', exerciseName: runLabel(3), targetDistanceM: runDist, completed: false },
+          { id: 'hs_s3', exerciseName: 'Sled Pull 25m (Half-Sim)', targetDistanceM: 25, completed: false },
+          { id: 'hs_r4', exerciseName: runLabel(4), targetDistanceM: runDist, completed: false },
+          { id: 'hs_s4', exerciseName: 'Burpee Broad Jump 40m (Half-Sim)', targetDistanceM: 40, completed: false },
+          { id: 'hs_r5', exerciseName: runLabel(5), targetDistanceM: runDist, completed: false },
+          { id: 'hs_s5', exerciseName: 'Remo 500m (Half-Sim)', targetDistanceM: 500, targetWatts: userProfile.rowFtpWatts, completed: false },
+          { id: 'hs_r6', exerciseName: runLabel(6), targetDistanceM: runDist, completed: false },
+          { id: 'hs_s6', exerciseName: 'Farmers Carry 100m (Half-Sim)', targetDistanceM: 100, completed: false },
+          { id: 'hs_r7', exerciseName: runLabel(7), targetDistanceM: runDist, completed: false },
+          { id: 'hs_s7', exerciseName: 'Sandbag Lunges 50m (Half-Sim)', targetDistanceM: 50, completed: false },
+          { id: 'hs_r8', exerciseName: runLabel(8), targetDistanceM: runDist, completed: false },
+          { id: 'hs_s8', exerciseName: 'Wall Balls 50 (Half-Sim)', targetReps: 50, completed: false },
         ],
       },
     ],
   };
+}
+
+/**
+ * HYROX PFT (Physical Fitness Test): Test oficial estandarizado para medir nivel base (<25m Open sólido, <20-21m Top).
+ */
+export function generateHyroxPftTestWorkout(userProfile: UserProfile): Workout {
+  const todayStr = new Date().toISOString().split('T')[0];
+  const canRun =
+    !userProfile.noImpactEnforced &&
+    !(userProfile.limitations || []).some((l) => l.includes('impacto') || l.includes('Rodilla') || l.includes('Tobillo'));
+
+  return {
+    id: 'hyrox_pft_' + Date.now(),
+    title: `HYROX PFT (${todayStr.slice(0, 7)})`,
+    modality: 'hyrox_adapted',
+    status: 'planned',
+    scheduledDate: todayStr,
+    durationMin: 25,
+    isMonthlyTest: true,
+    generatedByAi: false,
+    blocks: [
+      {
+        id: 'b_pft_main',
+        blockType: 'for_time',
+        title: 'HYROX PFT (Test Oficial de Nivel)',
+        instructions:
+          'Referencia: <25:00 nivel sólido Open | <20:00-21:00 nivel Top. Pulsa "Siguiente Estación" para medir cada bloque.',
+        sets: [
+          {
+            id: 'pft_1',
+            exerciseName: canRun ? '1.000m Carrera (PFT)' : '2.000m BikeErg (Sust. 1k PFT)',
+            targetDistanceM: canRun ? 1000 : 2000,
+            completed: false,
+          },
+          { id: 'pft_2', exerciseName: '50 Burpee Broad Jumps (PFT)', targetReps: 50, completed: false },
+          { id: 'pft_3', exerciseName: '100 Zancadas sin peso (Stationary Lunges PFT)', targetReps: 100, completed: false },
+          { id: 'pft_4', exerciseName: '1.000m Remo (PFT)', targetDistanceM: 1000, targetWatts: userProfile.rowFtpWatts, completed: false },
+          { id: 'pft_5', exerciseName: '30 Hand-Release Push-Ups (PFT)', targetReps: 30, completed: false },
+          { id: 'pft_6', exerciseName: '100 Wall Balls (PFT)', targetReps: 100, completed: false },
+        ],
+      },
+    ],
+  };
+}
+
+export function generateMonthlyHyroxTestWorkout(userProfile: UserProfile): Workout {
+  return generateHyroxHalfSimTestWorkout(userProfile);
 }

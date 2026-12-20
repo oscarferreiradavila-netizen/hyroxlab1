@@ -19,7 +19,8 @@ import {
   generateCombinedWorkout,
   generateInitialAssessmentWorkout,
   generateMonthlyImprovementTestWorkout,
-  generateMonthlyHyroxTestWorkout,
+  generateHyroxHalfSimTestWorkout,
+  generateHyroxPftTestWorkout,
 } from '../services/workoutGenerator';
 import { Workout, TrainingModality } from '../types/training';
 import { WorkoutWhiteboard } from '../components/WorkoutWhiteboard';
@@ -313,35 +314,50 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
               <Text style={{ fontSize: 12.5, color: '#E2E8F0', lineHeight: 18, marginBottom: 12 }}>
                 Es la primera semana del mes ({currentMonthKey}). Haz tus tests para comparar tu evolución mes a mes en Hyrox, carrera, ergómetros y fuerza:
               </Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
                 <TouchableOpacity
                   style={{
                     flex: 1,
                     backgroundColor: '#F59E0B',
-                    paddingVertical: 11,
-                    paddingHorizontal: 8,
+                    paddingVertical: 10,
+                    paddingHorizontal: 6,
                     borderRadius: 10,
                     alignItems: 'center',
                   }}
-                  onPress={() => handleAcceptWorkout(generateMonthlyHyroxTestWorkout(profile))}
+                  onPress={() => handleAcceptWorkout(generateHyroxHalfSimTestWorkout(profile))}
                 >
-                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12, textAlign: 'center' }}>
-                    ⚡ TEST HYROX MENSUAL
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 11, textAlign: 'center' }}>
+                    ⚡ HYROX HALF-SIM
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#38BDF8',
+                    paddingVertical: 10,
+                    paddingHorizontal: 6,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                  }}
+                  onPress={() => handleAcceptWorkout(generateHyroxPftTestWorkout(profile))}
+                >
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 11, textAlign: 'center' }}>
+                    🏅 HYROX PFT
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={{
                     flex: 1,
                     backgroundColor: '#10B981',
-                    paddingVertical: 11,
-                    paddingHorizontal: 8,
+                    paddingVertical: 10,
+                    paddingHorizontal: 6,
                     borderRadius: 10,
                     alignItems: 'center',
                   }}
                   onPress={() => handleAcceptWorkout(generateMonthlyImprovementTestWorkout(profile))}
                 >
-                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12, textAlign: 'center' }}>
-                    📊 TEST FÍSICO MENSUAL
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 11, textAlign: 'center' }}>
+                    📊 TEST FÍSICO
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -358,7 +374,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
         })()}
 
         {/* ACCESO RÁPIDO A TESTS DE MEJORA MENSUALES (CUALQUIER DÍA) */}
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 16 }}>
           <TouchableOpacity
             style={{
               flex: 1,
@@ -369,10 +385,26 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
               borderRadius: 10,
               alignItems: 'center',
             }}
-            onPress={() => handleAcceptWorkout(generateMonthlyHyroxTestWorkout(profile))}
+            onPress={() => handleAcceptWorkout(generateHyroxHalfSimTestWorkout(profile))}
           >
-            <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 11.5 }}>
-              ⚡ Hacer Test Hyrox
+            <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 11 }}>
+              ⚡ Half-Sim
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={{
+              flex: 1,
+              backgroundColor: '#1E293B',
+              borderWidth: 1,
+              borderColor: '#10B981',
+              paddingVertical: 9,
+              borderRadius: 10,
+              alignItems: 'center',
+            }}
+            onPress={() => handleAcceptWorkout(generateHyroxPftTestWorkout(profile))}
+          >
+            <Text style={{ color: '#10B981', fontWeight: '800', fontSize: 11 }}>
+              🏅 HYROX PFT
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -387,8 +419,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
             }}
             onPress={() => handleAcceptWorkout(generateMonthlyImprovementTestWorkout(profile))}
           >
-            <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 11.5 }}>
-              📊 Hacer Test de Mejora
+            <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 11 }}>
+              📊 Test Físico
             </Text>
           </TouchableOpacity>
         </View>

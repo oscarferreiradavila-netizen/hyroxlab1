@@ -705,20 +705,53 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       const stationTimes = completedWorkout.blocks
         .flatMap((b) => b.sets)
         .filter((s) => s.completed && (s.actualDurationSec ?? s.targetDurationSec ?? 0) > 0);
-      if (stationTimes.length >= 2) {
-        const totalHyroxSec = stationTimes.reduce(
-          (acc, s) => acc + (s.actualDurationSec ?? s.targetDurationSec ?? 0),
-          0
-        );
-        newStatEntries.unshift({
-          id: 'st_auto_hyx_tot_' + Date.now(),
-          category: 'hyrox',
-          name: 'Hyrox Completo (Total)',
-          durationSec: totalHyroxSec,
-          notes: `${stationTimes.length} estaciones registradas`,
-          date: todayIso,
-        });
-        statsChanged = true;
+      const totalHyroxSec =
+        stationTimes.length >= 2
+          ? stationTimes.reduce((acc, s) => acc + (s.actualDurationSec ?? s.targetDurationSec ?? 0), 0)
+          : completedWorkout.actualDurationSec || (completedWorkout.durationMin ? completedWorkout.durationMin * 60 : 0);
+
+      if (totalHyroxSec > 0) {
+        const titleLower = completedWorkout.title.toLowerCase();
+        if (titleLower.includes('half-sim')) {
+          const estLowMin = Math.round((totalHyroxSec * 2.1) / 60);
+          const estHighMin = Math.round((totalHyroxSec * 2.2) / 60);
+          newStatEntries.unshift({
+            id: 'st_auto_hsim_' + Date.now(),
+            category: 'hyrox',
+            name: 'HYROX Half-Sim (Total)',
+            durationSec: totalHyroxSec,
+            notes: `Estimación Hyrox completo (×2,10–2,20): ${estLowMin}–${estHighMin} min`,
+            date: todayIso,
+          });
+          statsChanged = true;
+        } else if (titleLower.includes('pft')) {
+          const mins = totalHyroxSec / 60;
+          const levelNote =
+            mins < 21
+              ? 'Nivel Top (<21 min)'
+              : mins < 25
+              ? 'Nivel Open Sólido (<25 min)'
+              : 'Base en construcción (Ref. Open <25 min)';
+          newStatEntries.unshift({
+            id: 'st_auto_pft_' + Date.now(),
+            category: 'hyrox',
+            name: 'HYROX PFT (Total)',
+            durationSec: totalHyroxSec,
+            notes: levelNote,
+            date: todayIso,
+          });
+          statsChanged = true;
+        } else if (stationTimes.length >= 2) {
+          newStatEntries.unshift({
+            id: 'st_auto_hyx_tot_' + Date.now(),
+            category: 'hyrox',
+            name: 'Hyrox Completo (Total)',
+            durationSec: totalHyroxSec,
+            notes: `${stationTimes.length} estaciones registradas`,
+            date: todayIso,
+          });
+          statsChanged = true;
+        }
       }
     }
 

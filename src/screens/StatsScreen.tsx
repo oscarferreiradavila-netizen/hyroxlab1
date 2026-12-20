@@ -597,6 +597,8 @@ export const StatsScreen: React.FC = () => {
         {cat === 'hyrox' && entries.length > 0 && (() => {
           const orderedNames = [
             'Hyrox Completo (Total)',
+            'HYROX Half-Sim (Total)',
+            'HYROX PFT (Total)',
             ...HYROX_RACE_SPLITS.map((s) => s.name),
           ];
           const extraNames = uniqueNames.filter((n) => !orderedNames.includes(n));
@@ -1170,25 +1172,46 @@ export const StatsScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {activeTab === 'overview' ? (
           <>
-            {/* ESTIMADOR HYROX ADAPTADO */}
-            <View style={styles.hyroxCard}>
-              <View style={styles.hyroxTopRow}>
-                <View>
-                  <Text style={styles.hyroxCardBadge}>TIEMPO HYROX ADAPTADO ESTIMADO</Text>
-                  <Text style={styles.hyroxTimeText}>{formatDurationMin(estimatedHyroxTotalMin)}</Text>
-                </View>
-                <View style={styles.hyroxPaceBox}>
-                  <Text style={styles.hyroxPaceLabel}>RITMO BASE REMO/BIKE</Text>
-                  <Text style={styles.hyroxPaceValue}>
-                    {Math.floor(rowSplitSecPer500 / 60)}:
-                    {(rowSplitSecPer500 % 60).toString().padStart(2, '0')} /500m
+            {/* ESTIMADOR HYROX (HALF-SIM × 2.10-2.20 O BASE ERG) */}
+            {(() => {
+              const latestHalfSim = statEntries
+                .filter((e) => e.category === 'hyrox' && e.name === 'HYROX Half-Sim (Total)' && e.durationSec && e.durationSec > 0)
+                .sort((a, b) => b.date.localeCompare(a.date))[0];
+              const estLowMin = latestHalfSim ? Math.round((latestHalfSim.durationSec! * 2.1) / 60) : null;
+              const estHighMin = latestHalfSim ? Math.round((latestHalfSim.durationSec! * 2.2) / 60) : null;
+
+              return (
+                <View style={styles.hyroxCard}>
+                  <View style={styles.hyroxTopRow}>
+                    <View>
+                      <Text style={styles.hyroxCardBadge}>
+                        {latestHalfSim ? 'ESTIMACIÓN HYROX (SEGÚN HALF-SIM)' : 'TIEMPO HYROX ADAPTADO ESTIMADO'}
+                      </Text>
+                      <Text style={styles.hyroxTimeText}>
+                        {latestHalfSim && estLowMin && estHighMin
+                          ? `${formatDurationMin(estLowMin)} – ${formatDurationMin(estHighMin)}`
+                          : formatDurationMin(estimatedHyroxTotalMin)}
+                      </Text>
+                    </View>
+                    <View style={styles.hyroxPaceBox}>
+                      <Text style={styles.hyroxPaceLabel}>
+                        {latestHalfSim ? 'ÚLTIMO HALF-SIM' : 'RITMO BASE REMO/BIKE'}
+                      </Text>
+                      <Text style={styles.hyroxPaceValue}>
+                        {latestHalfSim
+                          ? formatTime(latestHalfSim.durationSec)
+                          : `${Math.floor(rowSplitSecPer500 / 60)}:${(rowSplitSecPer500 % 60).toString().padStart(2, '0')} /500m`}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.hyroxFootnote}>
+                    {latestHalfSim
+                      ? '*Calculado multiplicando tu HYROX Half-Sim por 2,10–2,20 (factor de fatiga en la 2ª mitad).'
+                      : '*Calculado para 8x1000m Ergómetros en sustitución de las carreras + 8 estaciones sin impacto.'}
                   </Text>
                 </View>
-              </View>
-              <Text style={styles.hyroxFootnote}>
-                *Calculado para 8x1000m Ergómetros en sustitución de las carreras + 8 estaciones sin impacto.
-              </Text>
-            </View>
+              );
+            })()}
 
             {/* RESUMEN SEMANAL */}
             <View style={styles.kpiRow}>
