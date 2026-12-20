@@ -197,11 +197,15 @@ function parseAiCoachResponse(rawContent: string, idPrefix: string): { text: str
     try {
       const rawJson = JSON.parse(candidateJson);
       if (rawJson && Array.isArray(rawJson.blocks) && rawJson.blocks.length > 0) {
+        const validDate =
+          typeof rawJson.scheduledDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawJson.scheduledDate)
+            ? rawJson.scheduledDate
+            : new Date().toISOString().split('T')[0];
         parsedWorkout = {
           ...rawJson,
           id: `${idPrefix}_${Date.now()}`,
           status: 'planned',
-          scheduledDate: new Date().toISOString().split('T')[0],
+          scheduledDate: validDate,
           generatedByAi: true,
           blocks: rawJson.blocks.map((blk: any, bIdx: number) => ({
             id: blk.id || `b_${bIdx + 1}`,
@@ -344,8 +348,9 @@ REGLAS VITALES E INQUEBRANTABLES:
    \`\`\`
 `;
 
+  const todayIso = new Date().toISOString().split('T')[0];
   const effectivePrompt = imageDataUrl
-    ? `${userMessage}\n\n[INSTRUCCIÓN DE IMAGEN]: Lee con atención todos los ejercicios, series, repeticiones, pesos, distancias, tiempos o datos de entrenamiento que aparecen en la foto/captura adjunta y genera exactamente ese mismo entrenamiento en el bloque JSON final para cargarlo en la pizarra.`
+    ? `${userMessage}\n\n[INSTRUCCIÓN DE IMAGEN]: Lee con atención todos los ejercicios, estaciones, series, repeticiones, pesos (targetWeightKg), distancias en metros (targetDistanceM), tiempos en segundos (targetDurationSec), vatios (targetWatts), duración total (durationMin), calorías (calories), pulsaciones (heartRate: { avgHr, maxHr }) y fecha (scheduledDate en formato YYYY-MM-DD, hoy es ${todayIso}) que aparezcan en la foto o captura de pantalla, y genera exactamente ese entrenamiento en el bloque JSON final para poder guardarlo directo en Estadísticas e Historial.`
     : userMessage;
 
   // Soporte directo para Groq (gsk_...) 100% gratis sin tarjeta

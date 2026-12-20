@@ -540,18 +540,23 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
                           borderRadius: 8,
                         }}
                         onPress={async () => {
+                          const w = msg.suggestedWorkout!;
                           await logManualWorkout({
-                            ...msg.suggestedWorkout!,
+                            ...w,
                             id: 'log_ai_' + Date.now(),
                             status: 'completed',
+                            actualDurationSec: w.actualDurationSec || (w.durationMin ? w.durationMin * 60 : undefined),
                             completedAt: new Date().toISOString(),
                           });
-                          showAlert('✅ Guardado en Historial', `"${msg.suggestedWorkout!.title}" se ha guardado como completado y sumado a tus estadísticas.`);
+                          showAlert(
+                            '📊 Guardado en Estadísticas',
+                            `"${w.title}" (${w.scheduledDate}) se ha guardado en tu Historial y sus marcas ya cuentan en Estadísticas.`
+                          );
                         }}
                       >
                         <CheckCircle2 size={13} color="#0F172A" />
                         <Text style={{ color: '#0F172A', fontSize: 11.5, fontWeight: '900' }}>
-                          GUARDAR HECHO
+                          A ESTADÍSTICAS
                         </Text>
                       </TouchableOpacity>
                     </View>

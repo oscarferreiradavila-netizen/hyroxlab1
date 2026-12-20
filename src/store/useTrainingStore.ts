@@ -463,7 +463,8 @@ function buildStatEntriesForSet(
   const dist = s.actualDistanceM ?? s.targetDistanceM;
   const watts = s.actualWattsAvg ?? s.targetWatts;
 
-  if (!wKg && !dur && !watts && !dist && workout.modality !== 'other_sport') {
+  const fallbackDur = dur ?? workout.actualDurationSec;
+  if (!wKg && !reps && !fallbackDur && !watts && !dist && workout.modality !== 'other_sport') {
     return [];
   }
 
@@ -477,7 +478,7 @@ function buildStatEntriesForSet(
     weightKg: wKg,
     reps,
     distanceM: dist,
-    durationSec: dur ?? (workout.modality === 'other_sport' ? workout.actualDurationSec : undefined),
+    durationSec: dur ?? (workout.modality === 'other_sport' || (!wKg && !watts && !dist && !reps) ? workout.actualDurationSec : undefined),
     watts,
     date: dateStr,
   };
