@@ -12,7 +12,7 @@ async function callGroqApi(
   try {
     // 1. Consultar dinámicamente qué modelos tiene activos esta cuenta en Groq
     let candidates: string[] = requireVision
-      ? ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'llama-3.2-90b-vision-preview']
+      ? ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
       : ['llama-3.1-8b-instant'];
     try {
       const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
@@ -29,13 +29,14 @@ async function callGroqApi(
               !id.includes('guard') &&
               !id.includes('tts') &&
               !id.includes('playai') &&
-              !id.includes('safeguard')
+              !id.includes('safeguard') &&
+              !id.includes('llama-3.2')
           );
 
         const sorted = requireVision
           ? [
               ...available.filter((id) => id.includes('llama-4-scout') || id.includes('llama-4-maverick')),
-              ...available.filter((id) => id.includes('vision') || id.includes('llama-4')),
+              ...available.filter((id) => id.includes('llama-4') || id.includes('vision')),
             ]
           : [
               ...available.filter((id) => id.includes('llama-3.3') || id.includes('llama-4')),
@@ -50,8 +51,31 @@ async function callGroqApi(
       // Si falla el listado, seguimos con el modelo por defecto
     }
 
-    let lastErr = '';
+    const errors: string[] = [];
     for (const modelToUse of candidates) {
+      // Para modelos de visión, evitamos el rol 'system' separado por compatibilidad
+      const finalMessages =
+        requireVision && systemText
+          ? [
+              ...messages.slice(0, -1),
+              {
+                role: 'user' as const,
+                content: Array.isArray(messages[messages.length - 1]?.content)
+                  ? [
+                      {
+                        type: 'text',
+                        text: `${systemText}\n\n${messages[messages.length - 1].content[0]?.text || ''}`,
+                      },
+                      ...messages[messages.length - 1].content.slice(1),
+                    ]
+                  : `${systemText}\n\n${messages[messages.length - 1]?.content || ''}`,
+              },
+            ]
+          : [
+              ...(systemText ? [{ role: 'system', content: systemText }] : []),
+              ...messages,
+            ];
+
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -60,11 +84,8 @@ async function callGroqApi(
         },
         body: JSON.stringify({
           model: modelToUse,
-          messages: [
-            ...(systemText ? [{ role: 'system', content: systemText }] : []),
-            ...messages,
-          ],
-          temperature: 0.5,
+          messages: finalMessages,
+          temperature: 0.4,
           max_tokens: maxTokens,
         }),
       });
@@ -77,13 +98,13 @@ async function callGroqApi(
         if (text.trim()) {
           return { ok: true, model: `groq (${modelToUse})`, text };
         }
-        lastErr = `Respuesta vacía de ${modelToUse}`;
+        errors.push(`Vacío (${modelToUse})`);
       } else {
         const errBody = await res.text();
-        lastErr = `HTTP ${res.status} (${modelToUse}): ${errBody.slice(0, 120)}`;
+        errors.push(`HTTP ${res.status} (${modelToUse}): ${errBody.slice(0, 110)}`);
       }
     }
-    return { ok: false, error: lastErr || 'Sin respuesta de Groq' };
+    return { ok: false, error: errors[0] || 'Sin respuesta de Groq' };
   } catch (e: any) {
     return { ok: false, error: `Error de red: ${e?.message || 'Sin conexión'}` };
   }

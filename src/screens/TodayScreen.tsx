@@ -170,7 +170,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
         if (!dataUrl) return;
         const img = new window.Image();
         img.onload = () => {
-          const maxW = 1280;
+          const maxW = 1024;
           const scale = img.width > maxW ? maxW / img.width : 1;
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
@@ -178,7 +178,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onStartWorkout }) => {
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            setAttachedImage(canvas.toDataURL('image/jpeg', 0.8));
+            setAttachedImage(canvas.toDataURL('image/jpeg', 0.72));
           } else {
             setAttachedImage(dataUrl);
           }
