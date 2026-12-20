@@ -5,6 +5,7 @@ import { useTrainingStore } from '../store/useTrainingStore';
 import { ManualWorkoutModal } from '../components/ManualWorkoutModal';
 import { Workout } from '../types/training';
 import { showAlert } from '../utils/alert';
+import { formatDurationMin } from '../utils/formatters';
 
 export const HistoryScreen: React.FC = () => {
   const { workouts, deleteWorkout } = useTrainingStore();
@@ -130,7 +131,7 @@ export const HistoryScreen: React.FC = () => {
                   </View>
                   <View style={styles.metaItem}>
                     <Clock size={13} color="#94A3B8" />
-                    <Text style={styles.metaText}>{workout.durationMin} min</Text>
+                    <Text style={styles.metaText}>{formatDurationMin(workout.durationMin)}</Text>
                   </View>
                   {avgWatts && (
                     <View style={styles.metaItem}>

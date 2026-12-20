@@ -16,6 +16,7 @@ import { showAlert } from '../utils/alert';
 import { ProgressChart, ChartDataPoint } from '../components/ProgressChart';
 import { ExerciseVisualPicker } from '../components/ExerciseVisualPicker';
 import { wattsToRow500mSec, formatPace500m, wattsToBikeKmh } from '../utils/ergMath';
+import { formatDurationMin } from '../utils/formatters';
 import {
   buildWeeklySummaries,
   buildMonthlySummaries,
@@ -1174,7 +1175,7 @@ export const StatsScreen: React.FC = () => {
               <View style={styles.hyroxTopRow}>
                 <View>
                   <Text style={styles.hyroxCardBadge}>TIEMPO HYROX ADAPTADO ESTIMADO</Text>
-                  <Text style={styles.hyroxTimeText}>{estimatedHyroxTotalMin} min</Text>
+                  <Text style={styles.hyroxTimeText}>{formatDurationMin(estimatedHyroxTotalMin)}</Text>
                 </View>
                 <View style={styles.hyroxPaceBox}>
                   <Text style={styles.hyroxPaceLabel}>RITMO BASE REMO/BIKE</Text>
@@ -1198,7 +1199,7 @@ export const StatsScreen: React.FC = () => {
               </View>
               <View style={styles.kpiCard}>
                 <Flame size={18} color="#F59E0B" />
-                <Text style={styles.kpiValue}>{totalMinutes} m</Text>
+                <Text style={styles.kpiValue}>{formatDurationMin(totalMinutes, true)}</Text>
                 <Text style={styles.kpiLabel}>VOLUMEN ACUMULADO</Text>
               </View>
               <View style={styles.kpiCard}>
@@ -1252,7 +1253,7 @@ export const StatsScreen: React.FC = () => {
               const chartData: ChartDataPoint[] = activeList.map((p) => ({
                 label: p.label,
                 value: p.totalMin,
-                displayValue: `${p.totalMin}m`,
+                displayValue: formatDurationMin(p.totalMin, true),
               }));
 
               return (
@@ -1322,7 +1323,7 @@ export const StatsScreen: React.FC = () => {
                         {overviewPeriodMode === 'weeks' ? 'ESTA SEMANA' : 'ESTE MES'}
                       </Text>
                       <Text style={[styles.hyroxTotalVal, { color: '#38BDF8' }]}>
-                        {currentPeriod.sessions} ses. • {currentPeriod.totalMin}m
+                        {currentPeriod.sessions} ses. • {formatDurationMin(currentPeriod.totalMin, true)}
                       </Text>
                     </View>
                     <View style={styles.hyroxTotalCol}>
@@ -1330,7 +1331,7 @@ export const StatsScreen: React.FC = () => {
                         {overviewPeriodMode === 'weeks' ? 'SEM. PASADA' : 'MES ANTERIOR'}
                       </Text>
                       <Text style={[styles.hyroxTotalVal, { color: '#94A3B8' }]}>
-                        {prevPeriod.sessions} ses. • {prevPeriod.totalMin}m
+                        {prevPeriod.sessions} ses. • {formatDurationMin(prevPeriod.totalMin, true)}
                       </Text>
                     </View>
                     <View style={styles.hyroxTotalCol}>
@@ -1341,7 +1342,7 @@ export const StatsScreen: React.FC = () => {
                           { color: minDiff >= 0 ? '#10B981' : '#F97316' },
                         ]}
                       >
-                        {minDiff >= 0 ? `+${minDiff}` : minDiff}m ({sesDiff >= 0 ? `+${sesDiff}` : sesDiff})
+                        {minDiff >= 0 ? `+${formatDurationMin(minDiff, true)}` : `-${formatDurationMin(Math.abs(minDiff), true)}`} ({sesDiff >= 0 ? `+${sesDiff}` : sesDiff})
                       </Text>
                     </View>
                   </View>
@@ -1378,7 +1379,7 @@ export const StatsScreen: React.FC = () => {
                                   {m.emoji} {m.label}
                                 </Text>
                                 <Text style={styles.analyticsModMeta}>
-                                  {m.count} ses. • {m.minutes} min ({pct}%)
+                                  {m.count} ses. • {formatDurationMin(m.minutes, true)} ({pct}%)
                                 </Text>
                               </View>
                               <View style={styles.hrBarTrack}>
@@ -1414,7 +1415,7 @@ export const StatsScreen: React.FC = () => {
                             </View>
                             <View style={{ alignItems: 'flex-end' }}>
                               <Text style={styles.analyticsPeriodVal}>
-                                {p.sessions} ses. • {p.totalMin} min
+                                {p.sessions} ses. • {formatDurationMin(p.totalMin, true)}
                               </Text>
                               {p.avgRpe !== null && (
                                 <Text style={styles.analyticsPeriodRpe}>RPE {p.avgRpe}/10</Text>
@@ -1445,7 +1446,7 @@ export const StatsScreen: React.FC = () => {
                     .map((w) => ({
                       label: formatShortDate(w.scheduledDate),
                       value: w.durationMin || 0,
-                      displayValue: `${w.durationMin || 0}m`,
+                      displayValue: formatDurationMin(w.durationMin || 0, true),
                     }))}
                   higherIsBetter={true}
                   accentColor="#38BDF8"

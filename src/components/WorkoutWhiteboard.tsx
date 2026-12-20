@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Play, RefreshCw, ClipboardList, ShieldAlert } from 'lucide-react-native';
 import { Workout } from '../types/training';
 import { wattsToBikeKmh, wattsToRow500mSec, formatPace500m } from '../utils/ergMath';
+import { formatDurationMin } from '../utils/formatters';
 
 interface WorkoutWhiteboardProps {
   workout: Workout;
@@ -52,7 +53,7 @@ export const WorkoutWhiteboard: React.FC<WorkoutWhiteboardProps> = ({
           <Text style={styles.boardTag}>PIZARRA DEL ENTRENADOR</Text>
         </View>
         <View style={styles.durationPill}>
-          <Text style={styles.durationText}>{workout.durationMin} MIN</Text>
+          <Text style={styles.durationText}>{formatDurationMin(workout.durationMin).toUpperCase()}</Text>
         </View>
       </View>
 

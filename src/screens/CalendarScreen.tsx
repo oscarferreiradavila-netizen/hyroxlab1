@@ -24,6 +24,7 @@ import { useTrainingStore } from '../store/useTrainingStore';
 import { TrainingModality, Workout, WorkoutSet } from '../types/training';
 import { generateCombinedWorkout } from '../services/workoutGenerator';
 import { showAlert } from '../utils/alert';
+import { formatDurationMin } from '../utils/formatters';
 
 interface CalendarScreenProps {
   onStartWorkout: (workout: Workout) => void;
@@ -505,7 +506,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({ onStartWorkout }
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                             <Clock size={12} color="#94A3B8" />
-                            <Text style={styles.agendaMeta}>{w.durationMin} min</Text>
+                            <Text style={styles.agendaMeta}>{formatDurationMin(w.durationMin)}</Text>
                           </View>
                           {w.postRpe !== undefined && (
                             <Text style={[styles.agendaMeta, { color: '#F59E0B' }]}>

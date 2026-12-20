@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { PeriodSummary } from './trainingAnalytics';
 import { Workout } from '../types/training';
+import { formatDurationMin } from './formatters';
 
 export type IgFormat = 'story' | 'post';
 
@@ -107,13 +108,13 @@ export function generateWeeklyInstagramPng(params: {
 
   const kpis = [
     { label: 'SESIONES', val: `${weekSummary.sessions}`, color: '#38BDF8' },
-    { label: 'MINUTOS', val: `${weekSummary.totalMin}m`, color: '#F59E0B' },
+    { label: 'TIEMPO', val: formatDurationMin(weekSummary.totalMin, true), color: '#F59E0B' },
     {
       label: weekSummary.totalCalories > 0 ? 'CALORÍAS' : 'VS SEM. ANT.',
       val:
         weekSummary.totalCalories > 0
           ? `${weekSummary.totalCalories}`
-          : `${minDiff >= 0 ? '+' : ''}${minDiff}m`,
+          : `${minDiff >= 0 ? '+' : '-'}${formatDurationMin(Math.abs(minDiff), true)}`,
       color: '#10B981',
     },
   ];
@@ -168,7 +169,7 @@ export function generateWeeklyInstagramPng(params: {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#38BDF8';
       ctx.font = '800 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.fillText(`${m.count} ses. • ${m.minutes} min`, pad + cardW - 28, rowY + 14);
+      ctx.fillText(`${m.count} ses. • ${formatDurationMin(m.minutes, true)}`, pad + cardW - 28, rowY + 14);
       ctx.textAlign = 'left';
 
       // Barra de progreso
@@ -206,7 +207,7 @@ export function generateWeeklyInstagramPng(params: {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#10B981';
       ctx.font = '900 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.fillText(`${w.durationMin} min`, pad + cardW - 24, y + 46);
+      ctx.fillText(formatDurationMin(w.durationMin), pad + cardW - 24, y + 46);
       ctx.textAlign = 'left';
 
       y += 88;

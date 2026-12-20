@@ -1,4 +1,5 @@
 import { Workout, TrainingModality } from '../types/training';
+import { formatDurationMin } from './formatters';
 
 export interface ModalityStat {
   modality: TrainingModality;
@@ -154,13 +155,13 @@ export function buildTrainingNarrative(
     prevWeek.sessions === 0
       ? ''
       : weekMinDiff > 0
-      ? ` (+${weekMinDiff} min vs semana pasada)`
+      ? ` (+${formatDurationMin(weekMinDiff)} vs semana pasada)`
       : weekMinDiff < 0
-      ? ` (${weekMinDiff} min vs semana pasada)`
+      ? ` (-${formatDurationMin(Math.abs(weekMinDiff))} vs semana pasada)`
       : ' (igual tiempo que la semana pasada)';
 
   lines.push(
-    `Esta semana llevas ${currentWeek.sessions} sesión(es) y ${currentWeek.totalMin} min${weekDiffTxt}.`
+    `Esta semana llevas ${currentWeek.sessions} sesión(es) y ${formatDurationMin(currentWeek.totalMin)}${weekDiffTxt}.`
   );
 
   if (currentMonth.sessions > 0) {
@@ -172,11 +173,11 @@ export function buildTrainingNarrative(
     const monthDiffTxt =
       prevMonth.sessions > 0
         ? monthDiff >= 0
-          ? ` (+${monthDiff} min vs mes anterior)`
-          : ` (${monthDiff} min vs mes anterior)`
+          ? ` (+${formatDurationMin(monthDiff)} vs mes anterior)`
+          : ` (-${formatDurationMin(Math.abs(monthDiff))} vs mes anterior)`
         : '';
     lines.push(
-      `Este mes sumas ${currentMonth.sessions} sesiones (${currentMonth.totalMin} min)${monthDiffTxt}. Lo que más estás entrenando: ${topMods}.`
+      `Este mes sumas ${currentMonth.sessions} sesiones (${formatDurationMin(currentMonth.totalMin)})${monthDiffTxt}. Lo que más estás entrenando: ${topMods}.`
     );
   } else {
     lines.push('Aún no hay sesiones completadas este mes.');
