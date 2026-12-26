@@ -1842,6 +1842,37 @@ export const StatsScreen: React.FC = () => {
               );
             })()}
 
+            {/* ENTRENOS MARCADOS CON ESTRELLA PARA RÉCORDS Y ESTADÍSTICAS */}
+            {(() => {
+              const starredWorkouts = completedList.filter((w) => w.isStarred);
+              if (starredWorkouts.length === 0) return null;
+              return (
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionTitleRow}>
+                    <Award size={18} color="#F59E0B" />
+                    <Text style={styles.sectionTitle}>
+                      ⭐ ENTRENOS EN RÉCORDS / ESTADÍSTICAS ({starredWorkouts.length})
+                    </Text>
+                  </View>
+                  <View style={{ gap: 6 }}>
+                    {starredWorkouts.slice(0, 8).map((w) => (
+                      <View key={w.id} style={styles.analyticsPeriodRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.analyticsPeriodLabel} numberOfLines={1}>
+                            ⭐ {w.title}
+                          </Text>
+                          <Text style={styles.analyticsPeriodMods}>
+                            {w.scheduledDate} • {formatDurationMin(w.durationMin, true)}
+                            {w.postRpe ? ` • RPE ${w.postRpe}/10` : ''}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              );
+            })()}
+
             {/* RÉCORDS PERSONALES (PR) AUTOMÁTICOS */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionTitleRow}>

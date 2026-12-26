@@ -1,14 +1,40 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { Calendar, Clock, Flame, Heart, Zap, Plus, Pencil, Trash2 } from 'lucide-react-native';
+import { Calendar, Clock, Flame, Heart, Zap, Plus, Pencil, Trash2, Star, Play } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { ManualWorkoutModal } from '../components/ManualWorkoutModal';
 import { Workout } from '../types/training';
 import { showAlert } from '../utils/alert';
 import { formatDurationMin } from '../utils/formatters';
 
-export const HistoryScreen: React.FC = () => {
-  const { workouts, deleteWorkout } = useTrainingStore();
+interface HistoryScreenProps {
+  onRepeatWorkout?: (workout: Workout) => void;
+}
+
+export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onRepeatWorkout }) => {
+  const { workouts, deleteWorkout, toggleWorkoutStar, setActiveWorkout } = useTrainingStore();
+
+  const handleRepeat = async (workout: Workout) => {
+    const repeated: Workout = {
+      ...workout,
+      id: 'rep_' + Date.now(),
+      status: 'in_progress',
+      isStarred: true,
+      scheduledDate: new Date().toISOString().split('T')[0],
+      completedAt: undefined,
+      blocks: workout.blocks.map((b, bIdx) => ({
+        ...b,
+        id: `rb_${Date.now()}_${bIdx}`,
+        sets: b.sets.map((s, sIdx) => ({
+          ...s,
+          id: `rs_${Date.now()}_${bIdx}_${sIdx}`,
+          completed: false,
+        })),
+      })),
+    };
+    await setActiveWorkout(repeated);
+    if (onRepeatWorkout) onRepeatWorkout(repeated);
+  };
   const [showManualModal, setShowManualModal] = useState(false);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
   const completedList = workouts.filter((w) => w.status === 'completed');
@@ -100,12 +126,37 @@ export const HistoryScreen: React.FC = () => {
               <View key={workout.id} style={styles.workoutCard}>
                 <View style={styles.cardTopRow}>
                   <Text style={styles.cardTitle}>{workout.title}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() => toggleWorkoutStar(workout.id)}
+                      style={{ padding: 4 }}
+                    >
+                      <Star
+                        size={18}
+                        color={workout.isStarred ? '#F59E0B' : '#64748B'}
+                        fill={workout.isStarred ? '#F59E0B' : 'transparent'}
+                      />
+                    </TouchableOpacity>
                     {workout.postRpe && (
                       <View style={styles.rpeBadge}>
                         <Text style={styles.rpeBadgeText}>RPE {workout.postRpe}</Text>
                       </View>
                     )}
+                    <TouchableOpacity
+                      onPress={() => handleRepeat(workout)}
+                      style={{
+                        backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                        paddingHorizontal: 7,
+                        paddingVertical: 4,
+                        borderRadius: 6,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
+                    >
+                      <Play size={11} color="#10B981" fill="#10B981" />
+                      <Text style={{ color: '#10B981', fontSize: 10, fontWeight: '900' }}>Repetir</Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => {
                         setEditingWorkout(workout);

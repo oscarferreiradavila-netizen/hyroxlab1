@@ -38,11 +38,13 @@ interface TrainingState {
     avgHr?: number;
     maxHr?: number;
     calories?: number;
+    includeInStats?: boolean;
   }) => Promise<Workout | null>;
   addWorkout: (workout: Workout) => Promise<void>;
   logManualWorkout: (workout: Workout) => Promise<void>;
   updateWorkout: (workout: Workout) => Promise<void>;
   deleteWorkout: (id: string) => Promise<void>;
+  toggleWorkoutStar: (id: string) => Promise<void>;
   addChatMessage: (msg: ChatMessage) => Promise<void>;
   addStatEntry: (entry: StatEntry) => Promise<void>;
   addStatEntries: (entries: StatEntry[]) => Promise<void>;
@@ -474,6 +476,7 @@ function buildStatEntriesForSet(
   const name = workout.modality === 'other_sport' ? workout.title : s.exerciseName;
   const baseEntry: StatEntry = {
     id: `${idPrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    workoutId: workout.id,
     category: primaryCat,
     name,
     weightKg: wKg,
@@ -607,9 +610,12 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const active = get().activeWorkout;
     if (!active) return null;
 
+    const includeInStats = feedback?.includeInStats !== undefined ? feedback.includeInStats : (active.isStarred !== false);
+
     const completedWorkout: Workout = {
       ...active,
       status: 'completed',
+      isStarred: includeInStats,
       completedAt: new Date().toISOString(),
       durationMin: feedback?.durationMin ?? active.durationMin,
       actualDurationSec: feedback?.actualDurationSec ?? active.actualDurationSec,
@@ -623,11 +629,12 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
           : active.heartRate,
     };
 
-    // Detección automática de nuevos PRs
+    // Detección automática de nuevos PRs (solo si el usuario eligió incluir en estadísticas/récords)
     const currentRecords = [...get().records];
     let newRecordsFound = false;
 
-    for (const block of completedWorkout.blocks) {
+    if (includeInStats) {
+      for (const block of completedWorkout.blocks) {
       for (const s of block.sets) {
         if (!s.completed) continue;
 
@@ -682,28 +689,31 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
         }
       }
     }
+    }
 
     const updatedWorkouts = [completedWorkout, ...get().workouts];
     const currentProfile = get().profile;
     const keys = getStorageKeys(get().activeUserId);
 
-    // Sincronizar automáticamente las marcas completadas hacia Estadísticas (gráficos de mejora)
+    // Sincronizar automáticamente las marcas completadas hacia Estadísticas (solo si el usuario lo eligió)
     const newStatEntries: StatEntry[] = [...get().statEntries];
     let statsChanged = false;
     const todayIso = new Date().toISOString().split('T')[0];
 
-    for (const block of completedWorkout.blocks) {
-      for (const s of block.sets) {
-        if (!s.completed) continue;
-        const created = buildStatEntriesForSet(s, completedWorkout, todayIso, 'st_auto');
-        if (created.length > 0) {
-          newStatEntries.unshift(...created);
-          statsChanged = true;
+    if (includeInStats) {
+      for (const block of completedWorkout.blocks) {
+        for (const s of block.sets) {
+          if (!s.completed) continue;
+          const created = buildStatEntriesForSet(s, completedWorkout, todayIso, 'st_auto');
+          if (created.length > 0) {
+            newStatEntries.unshift(...created);
+            statsChanged = true;
+          }
         }
       }
     }
 
-    if (completedWorkout.modality === 'hyrox_adapted') {
+    if (includeInStats && completedWorkout.modality === 'hyrox_adapted') {
       const stationTimes = completedWorkout.blocks
         .flatMap((b) => b.sets)
         .filter((s) => s.completed && (s.actualDurationSec ?? s.targetDurationSec ?? 0) > 0);
@@ -719,6 +729,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
           const estHighMin = Math.round((totalHyroxSec * 2.2) / 60);
           newStatEntries.unshift({
             id: 'st_auto_hsim_' + Date.now(),
+            workoutId: completedWorkout.id,
             category: 'hyrox',
             name: 'HYROX Half-Sim (Total)',
             durationSec: totalHyroxSec,
@@ -736,6 +747,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
               : 'Base en construcción (Ref. Open <25 min)';
           newStatEntries.unshift({
             id: 'st_auto_pft_' + Date.now(),
+            workoutId: completedWorkout.id,
             category: 'hyrox',
             name: 'HYROX PFT (Total)',
             durationSec: totalHyroxSec,
@@ -746,6 +758,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
         } else if (stationTimes.length >= 2) {
           newStatEntries.unshift({
             id: 'st_auto_hyx_tot_' + Date.now(),
+            workoutId: completedWorkout.id,
             category: 'hyrox',
             name: 'Hyrox Completo (Total)',
             durationSec: totalHyroxSec,
@@ -949,8 +962,81 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     get().syncToCloud().catch(() => {});
   },
 
+  toggleWorkoutStar: async (id) => {
+    const keys = getStorageKeys(get().activeUserId);
+    const currentWorkouts = get().workouts;
+    const target = currentWorkouts.find((w) => w.id === id);
+    if (!target) return;
+
+    const nextStarred = !target.isStarred;
+    const updatedWorkouts = currentWorkouts.map((w) =>
+      w.id === id ? { ...w, isStarred: nextStarred } : w
+    );
+
+    let updatedStats = [...get().statEntries];
+    const currentRecords = [...get().records];
+    let recordsChanged = false;
+
+    if (nextStarred) {
+      const alreadyLinked = updatedStats.some((e) => e.workoutId === target.id);
+      if (!alreadyLinked) {
+        const added: StatEntry[] = [];
+        for (const block of target.blocks) {
+          for (const s of block.sets) {
+            const created = buildStatEntriesForSet(s, target, target.scheduledDate, 'st_star');
+            if (created.length > 0) added.push(...created);
+
+            const wKg = s.actualWeightKg ?? s.targetWeightKg;
+            if (wKg) {
+              const existing = currentRecords.find(
+                (r) => r.exerciseName === s.exerciseName && r.metricType === '1RM_kg'
+              );
+              if (!existing || wKg > existing.recordValue) {
+                recordsChanged = true;
+                if (existing) {
+                  existing.recordValue = wKg;
+                  existing.date = target.scheduledDate;
+                  existing.workoutTitle = target.title;
+                } else {
+                  currentRecords.push({
+                    id: 'pr_' + Date.now() + Math.random().toString(36).slice(2, 5),
+                    exerciseName: s.exerciseName,
+                    metricType: '1RM_kg',
+                    recordValue: wKg,
+                    unit: 'kg',
+                    date: target.scheduledDate,
+                    workoutTitle: target.title,
+                  });
+                }
+              }
+            }
+          }
+        }
+        if (added.length > 0) {
+          updatedStats = [...added, ...updatedStats];
+        }
+      }
+    } else {
+      updatedStats = updatedStats.filter((e) => e.workoutId !== target.id);
+    }
+
+    set({
+      workouts: updatedWorkouts,
+      statEntries: updatedStats,
+      records: currentRecords,
+    });
+
+    await Promise.all([
+      AsyncStorage.setItem(keys.WORKOUTS, JSON.stringify(updatedWorkouts)),
+      AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(updatedStats)),
+      recordsChanged ? AsyncStorage.setItem(keys.RECORDS, JSON.stringify(currentRecords)) : Promise.resolve(),
+    ]);
+    get().syncToCloud().catch(() => {});
+  },
+
   logManualWorkout: async (rawWorkout) => {
     const workout = normalizeWorkout({ ...rawWorkout, status: 'completed' });
+    const includeInStats = workout.isStarred !== false;
     const keys = getStorageKeys(get().activeUserId);
     const updatedWorkouts = [workout, ...get().workouts].sort((a, b) =>
       b.scheduledDate.localeCompare(a.scheduledDate)
@@ -960,6 +1046,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     let statsChanged = false;
     let recordsChanged = false;
 
+    if (includeInStats) {
     for (const block of workout.blocks) {
       for (const s of block.sets) {
         const wKg = s.actualWeightKg ?? s.targetWeightKg;
@@ -1011,6 +1098,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
         );
         newStatEntries.unshift({
           id: 'st_man_hyx_tot_' + Date.now(),
+          workoutId: workout.id,
           category: 'hyrox',
           name: 'Hyrox Completo (Total)',
           durationSec: totalHyroxSec,
@@ -1019,6 +1107,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
         });
         statsChanged = true;
       }
+    }
     }
 
     set({

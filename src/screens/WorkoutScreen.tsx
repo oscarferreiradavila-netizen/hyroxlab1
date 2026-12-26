@@ -105,12 +105,14 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [avgHrInput, setAvgHrInput] = useState('');
   const [maxHrInput, setMaxHrInput] = useState('');
   const [caloriesInput, setCaloriesInput] = useState('');
+  const [includeInStats, setIncludeInStats] = useState(true);
   const [isAnalyzingFinish, setIsAnalyzingFinish] = useState(false);
 
   useEffect(() => {
     setSeconds(0);
     setLapStartSec(0);
     setIsActive(false);
+    setIncludeInStats(activeWorkout?.isStarred !== false);
   }, [activeWorkout?.id]);
 
   useEffect(() => {
@@ -260,6 +262,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
       avgHr: parsedAvgHr,
       maxHr: parsedMaxHr,
       calories: parsedCals,
+      includeInStats,
     });
 
     setIsAnalyzingFinish(false);
@@ -1572,6 +1575,31 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
             </View>
 
             <Text style={styles.modalSubtitle}>¿Qué nivel de esfuerzo percibido (RPE) has sentido?</Text>
+
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: includeInStats ? 'rgba(245, 158, 11, 0.16)' : '#0F172A',
+                borderWidth: 1.5,
+                borderColor: includeInStats ? '#F59E0B' : '#334155',
+                borderRadius: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                marginBottom: 12,
+              }}
+              onPress={() => setIncludeInStats((v) => !v)}
+            >
+              <Text style={{ color: includeInStats ? '#F59E0B' : '#94A3B8', fontSize: 12.5, fontWeight: '800', flex: 1 }}>
+                {includeInStats
+                  ? '⭐ Incluir en Récords y Estadísticas'
+                  : '☆ Solo guardar en Historial (sin Estadísticas)'}
+              </Text>
+              <Text style={{ color: includeInStats ? '#F59E0B' : '#64748B', fontSize: 12, fontWeight: '900' }}>
+                {includeInStats ? 'SÍ' : 'NO'}
+              </Text>
+            </TouchableOpacity>
 
             <View style={styles.rpeSelector}>
               {[6, 7, 8, 9, 10].map((num) => (

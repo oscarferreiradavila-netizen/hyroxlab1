@@ -57,6 +57,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
   const [maxHr, setMaxHr] = useState('');
   const [rpe, setRpe] = useState(7);
   const [notes, setNotes] = useState('');
+  const [includeInStats, setIncludeInStats] = useState(true);
   const [newSport, setNewSport] = useState('');
 
   // Ejercicios opcionales (pesas / crossfit)
@@ -80,6 +81,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
       setMaxHr(workoutToEdit.heartRate?.maxHr ? workoutToEdit.heartRate.maxHr.toString() : '');
       setRpe(workoutToEdit.postRpe || 7);
       setNotes(workoutToEdit.athleteNotes || '');
+      setIncludeInStats(workoutToEdit.isStarred !== false);
       const allSets = workoutToEdit.blocks.flatMap((b) => b.sets);
       setSetsList(allSets);
     } else if (visible && !workoutToEdit) {
@@ -94,6 +96,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
       setMaxHr('');
       setRpe(7);
       setNotes('');
+      setIncludeInStats(true);
       setSetsList([]);
     }
   }, [visible, workoutToEdit]);
@@ -154,6 +157,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
       title: finalTitle,
       modality,
       status: 'completed',
+      isStarred: includeInStats,
       scheduledDate: cleanDate,
       completedAt: `${cleanDate}T12:00:00Z`,
       durationMin: mins,
@@ -448,6 +452,31 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
               placeholderTextColor="#64748B"
               multiline
             />
+
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: includeInStats ? 'rgba(245, 158, 11, 0.16)' : '#0F172A',
+                borderWidth: 1.5,
+                borderColor: includeInStats ? '#F59E0B' : '#334155',
+                borderRadius: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                marginBottom: 12,
+              }}
+              onPress={() => setIncludeInStats((v) => !v)}
+            >
+              <Text style={{ color: includeInStats ? '#F59E0B' : '#94A3B8', fontSize: 12.5, fontWeight: '800', flex: 1 }}>
+                {includeInStats
+                  ? '⭐ Contar en Récords y Estadísticas (Pesas, Bici, Nadar...)'
+                  : '☆ Solo guardar en Historial (no contar en Estadísticas)'}
+              </Text>
+              <Text style={{ color: includeInStats ? '#F59E0B' : '#64748B', fontSize: 12, fontWeight: '900' }}>
+                {includeInStats ? 'SÍ' : 'NO'}
+              </Text>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.saveBtn, isSaving && { opacity: 0.7 }]}

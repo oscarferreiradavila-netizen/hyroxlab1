@@ -90,6 +90,7 @@ export interface Workout {
   generatedByAi?: boolean;
   isAssessment?: boolean;
   isMonthlyTest?: boolean;
+  isStarred?: boolean;
   stravaId?: string;
   appleHealthId?: string;
   completedAt?: string;
@@ -143,6 +144,7 @@ export type StatCategory = 'strength' | 'crossfit' | 'rowing' | 'bike' | 'swimmi
 
 export interface StatEntry {
   id: string;
+  workoutId?: string;
   category: StatCategory;
   name: string;         // Movimiento, Hero WOD, Distancia o Estación
   weightKg?: number;    // Para pesas o carga en CrossFit/Hyrox
