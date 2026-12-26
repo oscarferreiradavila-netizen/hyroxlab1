@@ -54,7 +54,7 @@ export default function App() {
         {currentTab === 'workout' && <WorkoutScreen onBackToToday={() => setCurrentTab('today')} />}
         {currentTab === 'calendar' && <CalendarScreen onStartWorkout={handleStartWorkout} />}
         {currentTab === 'history' && <HistoryScreen onRepeatWorkout={handleStartWorkout} />}
-        {currentTab === 'stats' && <StatsScreen />}
+        {currentTab === 'stats' && <StatsScreen onStartWorkout={handleStartWorkout} />}
         {currentTab === 'settings' && <SettingsScreen />}
       </View>
 

@@ -9,9 +9,9 @@ import {
   Modal,
   Image,
 } from 'react-native';
-import { Award, Zap, Heart, Activity, Flame, Plus, Trash2, Clock, TrendingUp, Camera, Share2, Download, X } from 'lucide-react-native';
+import { Award, Zap, Heart, Activity, Flame, Plus, Trash2, Clock, TrendingUp, Camera, Share2, Download, X, Play } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
-import { StatCategory, StatEntry } from '../types/training';
+import { StatCategory, StatEntry, Workout } from '../types/training';
 import { showAlert } from '../utils/alert';
 import { ProgressChart, ChartDataPoint } from '../components/ProgressChart';
 import { ExerciseVisualPicker } from '../components/ExerciseVisualPicker';
@@ -152,8 +152,12 @@ function formatShortDate(isoDate: string): string {
   return `${parseInt(parts[2], 10)} ${months[mIdx] || parts[1]}`;
 }
 
-export const StatsScreen: React.FC = () => {
-  const { profile, records, workouts, statEntries, addStatEntry, addStatEntries, deleteStatEntry, updateProfile } = useTrainingStore();
+interface StatsScreenProps {
+  onStartWorkout?: (workout: Workout) => void;
+}
+
+export const StatsScreen: React.FC<StatsScreenProps> = ({ onStartWorkout }) => {
+  const { profile, records, workouts, statEntries, addStatEntry, addStatEntries, deleteStatEntry, updateProfile, setActiveWorkout } = useTrainingStore();
   const [activeTab, setActiveTab] = useState<StatsTab>('overview');
   const [selectedChartName, setSelectedChartName] = useState<string>('');
 
@@ -2210,28 +2214,88 @@ export const StatsScreen: React.FC = () => {
             {(() => {
               const starredWorkouts = completedList.filter((w) => w.isStarred);
               if (starredWorkouts.length === 0) return null;
+
+              // Agrupar por título para mostrar rendimiento (veces hecho, último y mejor)
+              const byTitle: Record<string, Workout[]> = {};
+              for (const w of starredWorkouts) {
+                if (!byTitle[w.title]) byTitle[w.title] = [];
+                byTitle[w.title].push(w);
+              }
+              const groups = Object.values(byTitle);
+
+              const handleRepeatFavorite = async (w: Workout) => {
+                const repeated: Workout = {
+                  ...w,
+                  id: 'fav_rep_' + Date.now(),
+                  status: 'in_progress',
+                  isStarred: true,
+                  scheduledDate: new Date().toISOString().split('T')[0],
+                  completedAt: undefined,
+                  blocks: w.blocks.map((b, bIdx) => ({
+                    ...b,
+                    id: `frb_${Date.now()}_${bIdx}`,
+                    sets: b.sets.map((s, sIdx) => ({
+                      ...s,
+                      id: `frs_${Date.now()}_${bIdx}_${sIdx}`,
+                      completed: false,
+                    })),
+                  })),
+                };
+                await setActiveWorkout(repeated);
+                if (onStartWorkout) onStartWorkout(repeated);
+              };
+
               return (
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionTitleRow}>
                     <Award size={18} color="#F59E0B" />
                     <Text style={styles.sectionTitle}>
-                      ⭐ ENTRENOS EN RÉCORDS / ESTADÍSTICAS ({starredWorkouts.length})
+                      ⭐ ENTRENOS FAVORITOS (REPETIR Y COMPARAR)
                     </Text>
                   </View>
-                  <View style={{ gap: 6 }}>
-                    {starredWorkouts.slice(0, 8).map((w) => (
-                      <View key={w.id} style={styles.analyticsPeriodRow}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.analyticsPeriodLabel} numberOfLines={1}>
-                            ⭐ {w.title}
-                          </Text>
-                          <Text style={styles.analyticsPeriodMods}>
-                            {w.scheduledDate} • {formatDurationMin(w.durationMin, true)}
-                            {w.postRpe ? ` • RPE ${w.postRpe}/10` : ''}
-                          </Text>
+                  <View style={{ gap: 8 }}>
+                    {groups.slice(0, 8).map((attempts) => {
+                      const latest = attempts[0];
+                      const allSec = attempts
+                        .map((a) => a.actualDurationSec || (a.durationMin ? a.durationMin * 60 : 0))
+                        .filter((v) => v > 0);
+                      const bestSec = allSec.length > 0 ? Math.min(...allSec) : 0;
+                      const latestSec = latest.actualDurationSec || (latest.durationMin ? latest.durationMin * 60 : 0);
+                      const prevSec = allSec.length >= 2 ? allSec[1] : 0;
+                      const diffSec = prevSec > 0 && latestSec > 0 ? latestSec - prevSec : 0;
+
+                      return (
+                        <View key={latest.id} style={styles.analyticsPeriodRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.analyticsPeriodLabel} numberOfLines={1}>
+                              ⭐ {latest.title}
+                            </Text>
+                            <Text style={styles.analyticsPeriodMods}>
+                              {attempts.length} {attempts.length === 1 ? 'vez' : 'veces'} • Último: {formatDurationMin(latest.durationMin, true)}
+                              {bestSec > 0 && attempts.length > 1 ? ` • Mejor: ${formatTime(bestSec)}` : ''}
+                              {diffSec !== 0 ? ` (${diffSec < 0 ? '-' : '+'}${formatTime(Math.abs(diffSec))})` : ''}
+                            </Text>
+                          </View>
+                          <TouchableOpacity
+                            style={{
+                              backgroundColor: '#10B981',
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 8,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                            onPress={() => handleRepeatFavorite(latest)}
+                          >
+                            <Play size={12} color="#0F172A" fill="#0F172A" />
+                            <Text style={{ color: '#0F172A', fontSize: 11, fontWeight: '900' }}>
+                              HACER DE NUEVO
+                            </Text>
+                          </TouchableOpacity>
                         </View>
-                      </View>
-                    ))}
+                      );
+                    })}
                   </View>
                 </View>
               );
