@@ -1139,6 +1139,82 @@ export const StatsScreen: React.FC = () => {
             </View>
           )}
         </View>
+
+        {/* ENTRENAMIENTOS COMPLETADOS DE ESTA DISCIPLINA */}
+        {(() => {
+          const catToMod: Record<StatCategory, string[]> = {
+            strength: ['strength'],
+            crossfit: ['crossfit_no_impact'],
+            rowing: ['rowing'],
+            bike: ['bike_erg'],
+            swimming: ['swimming'],
+            running: ['running'],
+            hyrox: ['hyrox_adapted'],
+            sports: ['other_sport'],
+          };
+          const keywordsByCat: Record<StatCategory, string[]> = {
+            strength: ['sentadilla', 'peso muerto', 'press', 'hip thrust', 'dominada', 'curl', 'banca'],
+            crossfit: ['murph', 'fran', 'cindy', 'wod', 'amrap', 'emom', 'thruster', 'snatch'],
+            rowing: ['remo', 'rowerg'],
+            bike: ['bici', 'bike'],
+            swimming: ['nad', 'crol', 'piscina'],
+            running: ['carrera', 'correr', 'run', 'km'],
+            hyrox: ['hyrox', 'sled', 'skierg', 'farmers', 'wall ball', 'lunges', 'burpee broad'],
+            sports: ['surf', 'windsurf', 'pádel', 'padel', 'escalada', 'senderismo'],
+          };
+          const mods = catToMod[cat] || [];
+          const kws = keywordsByCat[cat] || [];
+          const catWorkouts = completedList
+            .filter((w) => {
+              if (mods.includes(w.modality)) return true;
+              return w.blocks.some((b) =>
+                b.sets.some((s) => kws.some((k) => s.exerciseName.toLowerCase().includes(k)))
+              );
+            })
+            .slice(0, 10);
+
+          if (catWorkouts.length === 0) return null;
+          return (
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionTitleRow}>
+                <Activity size={18} color="#38BDF8" />
+                <Text style={styles.sectionTitle}>
+                  ENTRENAMIENTOS HECHOS ({catWorkouts.length})
+                </Text>
+              </View>
+              <View style={{ gap: 8 }}>
+                {catWorkouts.map((w) => {
+                  const setsSummary = w.blocks
+                    .flatMap((b) => b.sets)
+                    .slice(0, 4)
+                    .map((s) => s.exerciseName)
+                    .join(' • ');
+                  return (
+                    <View key={w.id} style={styles.analyticsPeriodRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.analyticsPeriodLabel}>{w.title}</Text>
+                        <Text style={styles.analyticsPeriodMods} numberOfLines={1}>
+                          {w.scheduledDate}
+                          {setsSummary ? ` • ${setsSummary}` : ''}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={styles.analyticsPeriodVal}>
+                          {formatDurationMin(w.durationMin, true)}
+                        </Text>
+                        <Text style={styles.analyticsPeriodRpe}>
+                          {w.calories ? `${w.calories} kcal` : ''}
+                          {w.heartRate?.avgHr ? `${w.calories ? ' • ' : ''}${w.heartRate.avgHr} bpm` : ''}
+                          {!w.calories && !w.heartRate?.avgHr && w.postRpe ? `RPE ${w.postRpe}/10` : ''}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })()}
       </View>
     );
   };
@@ -1447,6 +1523,96 @@ export const StatsScreen: React.FC = () => {
                           </View>
                         );
                       })}
+                  </View>
+                </View>
+              );
+            })()}
+
+            {/* GRÁFICO GLOBAL DE VOLUMEN DE SESIONES */}
+            {completedList.length > 0 && (() => {
+              const totalKcal = completedList.reduce((acc, w) => acc + (w.calories || 0), 0);
+              const hrSessions = completedList.filter((w) => w.heartRate?.avgHr);
+              const avgHrAll =
+                hrSessions.length > 0
+                  ? Math.round(hrSessions.reduce((acc, w) => acc + (w.heartRate?.avgHr || 0), 0) / hrSessions.length)
+                  : null;
+              const maxHrPeak = completedList.reduce(
+                (mx, w) => Math.max(mx, w.heartRate?.maxHr || 0),
+                0
+              );
+              const rpeSessions = completedList.filter((w) => w.postRpe);
+              const avgRpeAll =
+                rpeSessions.length > 0
+                  ? Math.round(
+                      (rpeSessions.reduce((acc, w) => acc + (w.postRpe || 0), 0) / rpeSessions.length) * 10
+                    ) / 10
+                  : null;
+              const totalDistM = completedList.reduce(
+                (acc, w) =>
+                  acc +
+                  w.blocks.reduce(
+                    (ba, b) =>
+                      ba +
+                      b.sets.reduce((sa, s) => sa + (s.actualDistanceM ?? s.targetDistanceM ?? 0), 0),
+                    0
+                  ),
+                0
+              );
+
+              return (
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionTitleRow}>
+                    <Flame size={18} color="#F59E0B" />
+                    <Text style={styles.sectionTitle}>DATOS DE TUS ENTRENAMIENTOS HECHOS</Text>
+                  </View>
+
+                  <View style={styles.hyroxTotalsBox}>
+                    <View style={styles.hyroxTotalCol}>
+                      <Text style={styles.hyroxTotalLabel}>CALORÍAS</Text>
+                      <Text style={[styles.hyroxTotalVal, { color: '#F59E0B' }]}>
+                        {totalKcal > 0 ? `${totalKcal} kcal` : '—'}
+                      </Text>
+                    </View>
+                    <View style={styles.hyroxTotalCol}>
+                      <Text style={styles.hyroxTotalLabel}>FC MEDIA / PICO</Text>
+                      <Text style={[styles.hyroxTotalVal, { color: '#EF4444' }]}>
+                        {avgHrAll ? `${avgHrAll}` : '—'}
+                        {maxHrPeak > 0 ? ` / ${maxHrPeak}` : ''}
+                      </Text>
+                    </View>
+                    <View style={styles.hyroxTotalCol}>
+                      <Text style={styles.hyroxTotalLabel}>RPE / DIST.</Text>
+                      <Text style={[styles.hyroxTotalVal, { color: '#38BDF8' }]}>
+                        {avgRpeAll !== null ? `${avgRpeAll}/10` : '—'}
+                        {totalDistM > 0 ? ` • ${(totalDistM / 1000).toFixed(1)}k` : ''}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.analyticsSubhead}>ÚLTIMOS ENTRENAMIENTOS REGISTRADOS:</Text>
+                  <View style={{ gap: 6 }}>
+                    {completedList.slice(0, 6).map((w) => {
+                      const metrics: string[] = [];
+                      if (w.calories) metrics.push(`${w.calories} kcal`);
+                      if (w.heartRate?.avgHr) metrics.push(`FC ${w.heartRate.avgHr}${w.heartRate.maxHr ? `/${w.heartRate.maxHr}` : ''}`);
+                      if (w.postRpe) metrics.push(`RPE ${w.postRpe}/10`);
+                      return (
+                        <View key={w.id} style={styles.analyticsPeriodRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.analyticsPeriodLabel} numberOfLines={1}>
+                              {w.title}
+                            </Text>
+                            <Text style={styles.analyticsPeriodMods} numberOfLines={1}>
+                              {w.scheduledDate}
+                              {metrics.length > 0 ? ` • ${metrics.join(' • ')}` : ''}
+                            </Text>
+                          </View>
+                          <Text style={styles.analyticsPeriodVal}>
+                            {formatDurationMin(w.durationMin, true)}
+                          </Text>
+                        </View>
+                      );
+                    })}
                   </View>
                 </View>
               );
