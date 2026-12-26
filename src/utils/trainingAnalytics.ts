@@ -1,4 +1,4 @@
-import { Workout, TrainingModality } from '../types/training';
+import { Workout, TrainingModality, StatEntry } from '../types/training';
 import { formatDurationMin } from './formatters';
 
 export interface ModalityStat {
@@ -193,4 +193,141 @@ export function buildTrainingNarrative(
   }
 
   return lines;
+}
+
+export interface DisciplineKmPeriod {
+  key: string;
+  label: string;
+  bikeKm: number;
+  runningKm: number;
+  swimmingKm: number;
+  rowingKm: number;
+  totalKm: number;
+}
+
+type CardioKey = 'bike' | 'running' | 'swimming' | 'rowing';
+
+function detectCardioDiscipline(name: string, fallbackModality?: TrainingModality): CardioKey | null {
+  const lower = (name || '').toLowerCase();
+  if (
+    lower.includes('remo con barra') ||
+    lower.includes('remo manc') ||
+    lower.includes('remo en punta') ||
+    lower.includes('remo gironda') ||
+    lower.includes('pendlay')
+  ) {
+    return null;
+  }
+  if (lower.includes('bici') || lower.includes('bike')) return 'bike';
+  if (lower.includes('nad') || lower.includes('crol') || lower.includes('piscina') || lower.includes('espalda') || lower.includes('braza')) return 'swimming';
+  if (lower.includes('remo') || lower.includes('rowerg') || lower.includes('row')) return 'rowing';
+  if (lower.includes('carrera') || lower.includes('correr') || lower.includes('run') || lower.includes('maratón') || lower.includes('maraton') || lower.includes('km')) {
+    return 'running';
+  }
+  if (fallbackModality === 'bike_erg') return 'bike';
+  if (fallbackModality === 'running') return 'running';
+  if (fallbackModality === 'swimming') return 'swimming';
+  if (fallbackModality === 'rowing') return 'rowing';
+  return null;
+}
+
+export function buildDisciplineKmSummaries(
+  completedWorkouts: Workout[],
+  statEntries: StatEntry[],
+  monthCount = 6,
+  refDate = new Date()
+): { monthly: DisciplineKmPeriod[]; yearly: DisciplineKmPeriod[] } {
+  const monthBuckets: Record<string, { bikeM: number; runM: number; swimM: number; rowM: number }> = {};
+  const yearBuckets: Record<string, { bikeM: number; runM: number; swimM: number; rowM: number }> = {};
+
+  const addMeters = (dateStr: string, disc: CardioKey | null, meters: number) => {
+    if (!disc || !meters || meters <= 0 || !dateStr || dateStr.length < 7) return;
+    const mKey = dateStr.slice(0, 7);
+    const yKey = dateStr.slice(0, 4);
+    if (!monthBuckets[mKey]) monthBuckets[mKey] = { bikeM: 0, runM: 0, swimM: 0, rowM: 0 };
+    if (!yearBuckets[yKey]) yearBuckets[yKey] = { bikeM: 0, runM: 0, swimM: 0, rowM: 0 };
+
+    const targetField =
+      disc === 'bike' ? 'bikeM' : disc === 'running' ? 'runM' : disc === 'swimming' ? 'swimM' : 'rowM';
+    monthBuckets[mKey][targetField] += meters;
+    yearBuckets[yKey][targetField] += meters;
+  };
+
+  const completedWorkoutIds = new Set(completedWorkouts.map((w) => w.id));
+
+  for (const w of completedWorkouts) {
+    for (const b of w.blocks) {
+      for (const s of b.sets) {
+        const dist = s.actualDistanceM ?? s.targetDistanceM ?? 0;
+        if (dist > 0) {
+          const disc = detectCardioDiscipline(s.exerciseName, w.modality);
+          addMeters(w.scheduledDate, disc, dist);
+        }
+      }
+    }
+  }
+
+  // Sumar también marcas de Estadísticas que no provengan de un workout ya contado arriba
+  for (const e of statEntries) {
+    if (!e.distanceM || e.distanceM <= 0) continue;
+    if (e.workoutId && completedWorkoutIds.has(e.workoutId)) continue;
+    const disc: CardioKey | null =
+      e.category === 'bike'
+        ? 'bike'
+        : e.category === 'running'
+        ? 'running'
+        : e.category === 'swimming'
+        ? 'swimming'
+        : e.category === 'rowing'
+        ? 'rowing'
+        : detectCardioDiscipline(e.name);
+    addMeters(e.date, disc, e.distanceM);
+  }
+
+  const toKm = (m: number) => Math.round((m / 1000) * 100) / 100;
+
+  const monthly: DisciplineKmPeriod[] = [];
+  for (let i = monthCount - 1; i >= 0; i--) {
+    const d = new Date(refDate.getFullYear(), refDate.getMonth() - i, 1, 12, 0, 0);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = `${MONTHS_SHORT[d.getMonth()]} ${String(d.getFullYear()).slice(-2)}`;
+    const b = monthBuckets[key] || { bikeM: 0, runM: 0, swimM: 0, rowM: 0 };
+    const bikeKm = toKm(b.bikeM);
+    const runningKm = toKm(b.runM);
+    const swimmingKm = toKm(b.swimM);
+    const rowingKm = toKm(b.rowM);
+    monthly.push({
+      key,
+      label,
+      bikeKm,
+      runningKm,
+      swimmingKm,
+      rowingKm,
+      totalKm: Math.round((bikeKm + runningKm + swimmingKm + rowingKm) * 100) / 100,
+    });
+  }
+
+  const curYear = refDate.getFullYear();
+  const yearKeys = Array.from(
+    new Set([String(curYear - 1), String(curYear), ...Object.keys(yearBuckets)])
+  ).sort();
+
+  const yearly: DisciplineKmPeriod[] = yearKeys.map((key) => {
+    const b = yearBuckets[key] || { bikeM: 0, runM: 0, swimM: 0, rowM: 0 };
+    const bikeKm = toKm(b.bikeM);
+    const runningKm = toKm(b.runM);
+    const swimmingKm = toKm(b.swimM);
+    const rowingKm = toKm(b.rowM);
+    return {
+      key,
+      label: key,
+      bikeKm,
+      runningKm,
+      swimmingKm,
+      rowingKm,
+      totalKm: Math.round((bikeKm + runningKm + swimmingKm + rowingKm) * 100) / 100,
+    };
+  });
+
+  return { monthly, yearly };
 }

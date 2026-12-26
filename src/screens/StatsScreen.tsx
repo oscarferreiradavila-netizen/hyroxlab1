@@ -21,6 +21,7 @@ import {
   buildWeeklySummaries,
   buildMonthlySummaries,
   buildTrainingNarrative,
+  buildDisciplineKmSummaries,
   getMondayOfWeek,
 } from '../utils/trainingAnalytics';
 import {
@@ -173,6 +174,8 @@ export const StatsScreen: React.FC = () => {
   const [igImageUrl, setIgImageUrl] = useState<string | null>(null);
   const [rowingLocation, setRowingLocation] = useState<'gym' | 'casa'>('gym');
   const [rowingFilter, setRowingFilter] = useState<'all' | 'gym' | 'casa'>('all');
+  const [kmPeriodMode, setKmPeriodMode] = useState<'monthly' | 'yearly'>('monthly');
+  const [kmChartDiscipline, setKmChartDiscipline] = useState<'total' | 'bike' | 'running' | 'swimming' | 'rowing'>('total');
 
   // Formulario de nueva marca
   const [nameInput, setNameInput] = useState('');
@@ -1526,9 +1529,6 @@ export const StatsScreen: React.FC = () => {
                   </View>
                 </View>
               );
-            })()}
-
-            {/* GRÁFICO GLOBAL DE VOLUMEN DE SESIONES */}
             {completedList.length > 0 && (() => {
               const totalKcal = completedList.reduce((acc, w) => acc + (w.calories || 0), 0);
               const hrSessions = completedList.filter((w) => w.heartRate?.avgHr);
@@ -1613,6 +1613,174 @@ export const StatsScreen: React.FC = () => {
                         </View>
                       );
                     })}
+                  </View>
+                </View>
+              );
+            })()}
+
+            {/* KILÓMETROS REALIZADOS EN BICI, CORRER, NATACIÓN Y REMO (MENSUAL Y ANUAL) */}
+            {(() => {
+              const { monthly, yearly } = buildDisciplineKmSummaries(completedList, statEntries, 6);
+              const list = kmPeriodMode === 'monthly' ? monthly : yearly;
+              const current = list[list.length - 1];
+              const previous = list[list.length - 2] || {
+                key: '',
+                label: '',
+                bikeKm: 0,
+                runningKm: 0,
+                swimmingKm: 0,
+                rowingKm: 0,
+                totalKm: 0,
+              };
+
+              const fmtKm = (val: number) => `${val % 1 === 0 ? val : val.toFixed(2).replace(/0$/, '')} km`;
+              const fmtDelta = (cur: number, prev: number) => {
+                const diff = Math.round((cur - prev) * 100) / 100;
+                if (diff === 0) return '=';
+                return `${diff > 0 ? '+' : ''}${diff.toFixed(1)} km`;
+              };
+
+              const chartPoints: ChartDataPoint[] = list.map((p) => {
+                const val =
+                  kmChartDiscipline === 'bike'
+                    ? p.bikeKm
+                    : kmChartDiscipline === 'running'
+                    ? p.runningKm
+                    : kmChartDiscipline === 'swimming'
+                    ? p.swimmingKm
+                    : kmChartDiscipline === 'rowing'
+                    ? p.rowingKm
+                    : p.totalKm;
+                return {
+                  label: p.label,
+                  value: val,
+                  displayValue: `${val.toFixed(1)}`,
+                };
+              });
+
+              const discCards = [
+                { key: 'bike' as const, label: '🚴 Bici', cur: current.bikeKm, prev: previous.bikeKm, color: '#F59E0B' },
+                { key: 'running' as const, label: '🏃 Correr', cur: current.runningKm, prev: previous.runningKm, color: '#10B981' },
+                { key: 'swimming' as const, label: '🏊 Natación', cur: current.swimmingKm, prev: previous.swimmingKm, color: '#38BDF8' },
+                { key: 'rowing' as const, label: '🚣 Remo', cur: current.rowingKm, prev: previous.rowingKm, color: '#A78BFA' },
+              ];
+
+              return (
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionTitleRow}>
+                    <TrendingUp size={18} color="#38BDF8" />
+                    <Text style={styles.sectionTitle}>KILÓMETROS MENSUALES Y ANUALES</Text>
+                  </View>
+
+                  <View style={styles.hyroxModeToggleRow}>
+                    <TouchableOpacity
+                      style={[styles.hyroxModeBtn, kmPeriodMode === 'monthly' && styles.hyroxModeBtnActive]}
+                      onPress={() => setKmPeriodMode('monthly')}
+                    >
+                      <Text style={[styles.hyroxModeBtnText, kmPeriodMode === 'monthly' && styles.hyroxModeBtnTextActive]}>
+                        🗓️ Mensual (6 meses)
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.hyroxModeBtn, kmPeriodMode === 'yearly' && styles.hyroxModeBtnActive]}
+                      onPress={() => setKmPeriodMode('yearly')}
+                    >
+                      <Text style={[styles.hyroxModeBtnText, kmPeriodMode === 'yearly' && styles.hyroxModeBtnTextActive]}>
+                        📆 Anual (Por años)
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* 4 tarjetas por disciplina */}
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                    {discCards.map((dc) => {
+                      const diff = dc.cur - dc.prev;
+                      return (
+                        <View
+                          key={dc.key}
+                          style={{
+                            width: '48%',
+                            flexGrow: 1,
+                            backgroundColor: '#0F172A',
+                            borderRadius: 11,
+                            padding: 10,
+                            borderWidth: 1,
+                            borderColor: '#334155',
+                          }}
+                        >
+                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#94A3B8' }}>
+                            {dc.label} ({current.label})
+                          </Text>
+                          <Text style={{ fontSize: 18, fontWeight: '900', color: dc.color, marginVertical: 2 }}>
+                            {fmtKm(dc.cur)}
+                          </Text>
+                          <Text style={{ fontSize: 10.5, fontWeight: '700', color: diff >= 0 ? '#10B981' : '#F97316' }}>
+                            vs {previous.label || 'ant.'}: {fmtDelta(dc.cur, dc.prev)}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  {/* Selector de disciplina para gráfico comparativo */}
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                    {[
+                      { key: 'total' as const, label: 'Total km' },
+                      { key: 'bike' as const, label: '🚴 Bici' },
+                      { key: 'running' as const, label: '🏃 Correr' },
+                      { key: 'swimming' as const, label: '🏊 Natación' },
+                      { key: 'rowing' as const, label: '🚣 Remo' },
+                    ].map((opt) => (
+                      <TouchableOpacity
+                        key={opt.key}
+                        style={[styles.presetChip, kmChartDiscipline === opt.key && styles.presetChipActive]}
+                        onPress={() => setKmChartDiscipline(opt.key)}
+                      >
+                        <Text
+                          style={[
+                            styles.presetChipText,
+                            kmChartDiscipline === opt.key && styles.presetChipTextActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+
+                  <ProgressChart
+                    title={
+                      kmPeriodMode === 'monthly'
+                        ? `Kilómetros por mes (${kmChartDiscipline === 'total' ? 'Todas' : discCards.find((d) => d.key === kmChartDiscipline)?.label})`
+                        : `Kilómetros por año (${kmChartDiscipline === 'total' ? 'Todas' : discCards.find((d) => d.key === kmChartDiscipline)?.label})`
+                    }
+                    subtitle="Comparativa de volumen en kilómetros"
+                    data={chartPoints}
+                    higherIsBetter={true}
+                    accentColor="#38BDF8"
+                  />
+
+                  {/* Tabla comparativa */}
+                  <View style={{ marginTop: 10, gap: 5 }}>
+                    <View style={styles.hyroxSummaryHeader}>
+                      <Text style={[styles.hyroxColHead, { flex: 1.1 }]}>PERIODO</Text>
+                      <Text style={[styles.hyroxColHead, { flex: 0.7, textAlign: 'right' }]}>🚴</Text>
+                      <Text style={[styles.hyroxColHead, { flex: 0.7, textAlign: 'right' }]}>🏃</Text>
+                      <Text style={[styles.hyroxColHead, { flex: 0.7, textAlign: 'right' }]}>🏊</Text>
+                      <Text style={[styles.hyroxColHead, { flex: 0.7, textAlign: 'right' }]}>🚣</Text>
+                    </View>
+                    {list
+                      .slice()
+                      .reverse()
+                      .map((p) => (
+                        <View key={p.key} style={styles.hyroxSummaryRow}>
+                          <Text style={[styles.hyroxSummaryName, { flex: 1.1 }]}>{p.label}</Text>
+                          <Text style={[styles.hyroxSummaryTime, { color: '#F59E0B' }]}>{p.bikeKm.toFixed(1)}</Text>
+                          <Text style={[styles.hyroxSummaryTime, { color: '#10B981' }]}>{p.runningKm.toFixed(1)}</Text>
+                          <Text style={[styles.hyroxSummaryTime, { color: '#38BDF8' }]}>{p.swimmingKm.toFixed(1)}</Text>
+                          <Text style={[styles.hyroxSummaryTime, { color: '#A78BFA' }]}>{p.rowingKm.toFixed(1)}</Text>
+                        </View>
+                      ))}
                   </View>
                 </View>
               );
