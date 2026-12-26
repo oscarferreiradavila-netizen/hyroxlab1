@@ -57,7 +57,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
   const [maxHr, setMaxHr] = useState('');
   const [rpe, setRpe] = useState(7);
   const [notes, setNotes] = useState('');
-  const [includeInStats, setIncludeInStats] = useState(true);
+  const [includeInStats, setIncludeInStats] = useState(false);
   const [newSport, setNewSport] = useState('');
 
   // Ejercicios opcionales (pesas / crossfit)
@@ -81,7 +81,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
       setMaxHr(workoutToEdit.heartRate?.maxHr ? workoutToEdit.heartRate.maxHr.toString() : '');
       setRpe(workoutToEdit.postRpe || 7);
       setNotes(workoutToEdit.athleteNotes || '');
-      setIncludeInStats(workoutToEdit.isStarred !== false);
+      setIncludeInStats(Boolean(workoutToEdit.isStarred || workoutToEdit.isAssessment || workoutToEdit.isMonthlyTest));
       const allSets = workoutToEdit.blocks.flatMap((b) => b.sets);
       setSetsList(allSets);
     } else if (visible && !workoutToEdit) {
@@ -96,7 +96,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
       setMaxHr('');
       setRpe(7);
       setNotes('');
-      setIncludeInStats(true);
+      setIncludeInStats(false);
       setSetsList([]);
     }
   }, [visible, workoutToEdit]);
@@ -470,8 +470,8 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
             >
               <Text style={{ color: includeInStats ? '#F59E0B' : '#94A3B8', fontSize: 12.5, fontWeight: '800', flex: 1 }}>
                 {includeInStats
-                  ? '⭐ Contar en Récords y Estadísticas (Pesas, Bici, Nadar...)'
-                  : '☆ Solo guardar en Historial (no contar en Estadísticas)'}
+                  ? '⭐ Favorito (entra en Tus Marcas y Progresión)'
+                  : '☆ Entreno normal (solo Historial, Volumen y Km)'}
               </Text>
               <Text style={{ color: includeInStats ? '#F59E0B' : '#64748B', fontSize: 12, fontWeight: '900' }}>
                 {includeInStats ? 'SÍ' : 'NO'}

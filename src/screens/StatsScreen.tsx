@@ -381,7 +381,15 @@ export const StatsScreen: React.FC = () => {
   };
 
   const renderCategoryContent = (cat: StatCategory) => {
-    const rawEntries = statEntries.filter((e) => e.category === cat);
+    const rawEntries = statEntries.filter((e) => {
+      if (e.category !== cat) return false;
+      // Mostrar siempre marcas añadidas en Estadísticas / RMs de pesas
+      if (!e.workoutId) return true;
+      // Si viene de un entrenamiento, mostrar solo si es Favorito (⭐) o Prueba de Nivel/Resistencia
+      const linked = workouts.find((w) => w.id === e.workoutId);
+      if (!linked) return true;
+      return Boolean(linked.isStarred || linked.isAssessment || linked.isMonthlyTest);
+    });
     const entries =
       cat === 'rowing' && rowingFilter !== 'all'
         ? rawEntries.filter((e) => {
@@ -1096,11 +1104,28 @@ export const StatsScreen: React.FC = () => {
                   paceText = `Vel: ${kmh} km/h`;
                 }
 
+                const linkedW = entry.workoutId ? workouts.find((w) => w.id === entry.workoutId) : undefined;
+                const badgeText =
+                  linkedW?.isAssessment || linkedW?.isMonthlyTest
+                    ? '🎯 Test Nivel'
+                    : linkedW?.isStarred
+                    ? '⭐ Favorito'
+                    : entry.category === 'strength' && entry.weightKg
+                    ? '💪 RM Pesas'
+                    : null;
+
                 return (
                   <View key={entry.id} style={styles.entryCard}>
                     <View style={styles.entryMainRow}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.entryTitle}>{entry.name}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <Text style={styles.entryTitle}>{entry.name}</Text>
+                          {badgeText && (
+                            <Text style={{ fontSize: 10, fontWeight: '900', color: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.16)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 }}>
+                              {badgeText}
+                            </Text>
+                          )}
+                        </View>
                         <Text style={styles.entryDate}>{entry.date}</Text>
                         {entry.notes && <Text style={styles.entryNotes}>{entry.notes}</Text>}
                       </View>

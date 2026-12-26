@@ -105,14 +105,14 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [avgHrInput, setAvgHrInput] = useState('');
   const [maxHrInput, setMaxHrInput] = useState('');
   const [caloriesInput, setCaloriesInput] = useState('');
-  const [includeInStats, setIncludeInStats] = useState(true);
+  const [includeInStats, setIncludeInStats] = useState(false);
   const [isAnalyzingFinish, setIsAnalyzingFinish] = useState(false);
 
   useEffect(() => {
     setSeconds(0);
     setLapStartSec(0);
     setIsActive(false);
-    setIncludeInStats(activeWorkout?.isStarred !== false);
+    setIncludeInStats(Boolean(activeWorkout?.isStarred || activeWorkout?.isAssessment || activeWorkout?.isMonthlyTest));
   }, [activeWorkout?.id]);
 
   useEffect(() => {
@@ -1593,8 +1593,8 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
             >
               <Text style={{ color: includeInStats ? '#F59E0B' : '#94A3B8', fontSize: 12.5, fontWeight: '800', flex: 1 }}>
                 {includeInStats
-                  ? '⭐ Incluir en Récords y Estadísticas'
-                  : '☆ Solo guardar en Historial (sin Estadísticas)'}
+                  ? '⭐ Favorito (entra en Tus Marcas y Progresión)'
+                  : '☆ Entreno normal (solo Historial, Volumen y Km)'}
               </Text>
               <Text style={{ color: includeInStats ? '#F59E0B' : '#64748B', fontSize: 12, fontWeight: '900' }}>
                 {includeInStats ? 'SÍ' : 'NO'}

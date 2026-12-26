@@ -610,7 +610,10 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     const active = get().activeWorkout;
     if (!active) return null;
 
-    const includeInStats = feedback?.includeInStats !== undefined ? feedback.includeInStats : (active.isStarred !== false);
+    const includeInStats =
+      feedback?.includeInStats !== undefined
+        ? feedback.includeInStats
+        : Boolean(active.isStarred || active.isAssessment || active.isMonthlyTest);
 
     const completedWorkout: Workout = {
       ...active,
@@ -1036,7 +1039,9 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
 
   logManualWorkout: async (rawWorkout) => {
     const workout = normalizeWorkout({ ...rawWorkout, status: 'completed' });
-    const includeInStats = workout.isStarred !== false;
+    const includeInStats = Boolean(
+      workout.isStarred || workout.isAssessment || workout.isMonthlyTest
+    );
     const keys = getStorageKeys(get().activeUserId);
     const updatedWorkouts = [workout, ...get().workouts].sort((a, b) =>
       b.scheduledDate.localeCompare(a.scheduledDate)
