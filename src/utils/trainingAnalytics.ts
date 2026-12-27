@@ -216,7 +216,14 @@ function detectCardioDiscipline(name: string, fallbackModality?: TrainingModalit
     lower.includes('remo en punta') ||
     lower.includes('remo gironda') ||
     lower.includes('pendlay') ||
-    lower.includes('seal row')
+    lower.includes('seal row') ||
+    lower.includes('sled') ||
+    lower.includes('farmers') ||
+    lower.includes('lunges') ||
+    lower.includes('zancadas') ||
+    lower.includes('wall ball') ||
+    lower.includes('burpee') ||
+    lower.includes('skierg')
   ) {
     return null;
   }
@@ -246,7 +253,8 @@ export function buildDisciplineKmSummaries(
   completedWorkouts: Workout[],
   statEntries: StatEntry[],
   monthCount = 6,
-  refDate = new Date()
+  refDate = new Date(),
+  defaultBikeWatts = 145
 ): { monthly: DisciplineKmPeriod[]; yearly: DisciplineKmPeriod[]; auditItems: KmAuditItem[] } {
   const monthBuckets: Record<string, { bikeM: number; runM: number; swimM: number; rowM: number }> = {};
   const yearBuckets: Record<string, { bikeM: number; runM: number; swimM: number; rowM: number }> = {};
@@ -284,19 +292,56 @@ export function buildDisciplineKmSummaries(
   const completedWorkoutIds = new Set(completedWorkouts.map((w) => w.id));
 
   for (const w of completedWorkouts) {
+    let workoutBikeMetersAdded = 0;
+    let workoutBikeWattsSum = 0;
+    let workoutBikeWattsCount = 0;
+
     for (const b of w.blocks) {
+      const roundsMultiplier = b.rounds && b.rounds > 1 ? b.rounds : 1;
       for (const s of b.sets) {
-        let dist = s.actualDistanceM ?? s.targetDistanceM ?? 0;
         const disc = detectCardioDiscipline(s.exerciseName, w.modality);
+        if (!disc) continue;
+
+        const wts = s.actualWattsAvg ?? s.targetWatts;
+        if (disc === 'bike' && wts && wts > 0) {
+          workoutBikeWattsSum += wts;
+          workoutBikeWattsCount++;
+        }
+
+        const rawDist = s.actualDistanceM ?? s.targetDistanceM ?? 0;
+        let dist = rawDist > 0 ? rawDist * roundsMultiplier : 0;
+
         if (dist <= 0 && disc === 'bike') {
-          const wts = s.actualWattsAvg ?? s.targetWatts;
-          const dur = s.actualDurationSec ?? s.targetDurationSec ?? (w.durationMin ? w.durationMin * 60 : 0);
-          dist = estimateBikeMetersFromWatts(wts, dur) || 0;
+          const setDur = s.actualDurationSec ?? s.targetDurationSec ?? 0;
+          if (setDur > 0) {
+            dist = (estimateBikeMetersFromWatts(wts || defaultBikeWatts, setDur) || 0) * roundsMultiplier;
+          }
         }
-        if (dist > 0 && disc) {
+
+        if (dist > 0) {
+          if (disc === 'bike') workoutBikeMetersAdded += dist;
           seenWorkoutSignatures.add(`${w.scheduledDate}|${disc}|${dist}`);
-          addMeters(w.id, 'workout', `${w.title} (${s.exerciseName})`, w.scheduledDate, disc, dist);
+          seenWorkoutSignatures.add(`${w.scheduledDate}|${disc}|${rawDist}`);
+          addMeters(
+            w.id,
+            'workout',
+            `${w.title} (${s.exerciseName}${roundsMultiplier > 1 ? ` ×${roundsMultiplier}` : ''})`,
+            w.scheduledDate,
+            disc,
+            dist
+          );
         }
+      }
+    }
+
+    // Si el entreno es de Bici pero no tenía distancia ni duración en los sets, estimar con la duración total del entreno + vatios (o Z2 base)
+    if (w.modality === 'bike_erg' && workoutBikeMetersAdded === 0 && (w.actualDurationSec || w.durationMin > 0)) {
+      const durSec = w.actualDurationSec || w.durationMin * 60;
+      const avgW = workoutBikeWattsCount > 0 ? Math.round(workoutBikeWattsSum / workoutBikeWattsCount) : defaultBikeWatts;
+      const estM = estimateBikeMetersFromWatts(avgW, durSec) || 0;
+      if (estM > 0) {
+        seenWorkoutSignatures.add(`${w.scheduledDate}|bike|${estM}`);
+        addMeters(w.id, 'workout', `${w.title} (Est. ${avgW}W)`, w.scheduledDate, 'bike', estM);
       }
     }
   }
@@ -317,8 +362,8 @@ export function buildDisciplineKmSummaries(
         ? 'rowing'
         : null);
     let dist = e.distanceM || 0;
-    if (dist <= 0 && disc === 'bike' && e.watts && e.durationSec) {
-      dist = estimateBikeMetersFromWatts(e.watts, e.durationSec) || 0;
+    if (dist <= 0 && disc === 'bike' && e.durationSec && e.durationSec > 0) {
+      dist = estimateBikeMetersFromWatts(e.watts || defaultBikeWatts, e.durationSec) || 0;
     }
     if (dist <= 0) continue;
     if (disc && seenWorkoutSignatures.has(`${e.date}|${disc}|${dist}`)) {

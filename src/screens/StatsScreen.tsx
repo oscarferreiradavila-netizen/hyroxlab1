@@ -157,7 +157,7 @@ interface StatsScreenProps {
 }
 
 export const StatsScreen: React.FC<StatsScreenProps> = ({ onStartWorkout }) => {
-  const { profile, records, workouts, statEntries, addStatEntry, addStatEntries, deleteStatEntry, updateProfile, setActiveWorkout, recalculateStats } = useTrainingStore();
+  const { profile, records, workouts, statEntries, addStatEntry, addStatEntries, deleteStatEntry, deleteWorkout, updateProfile, setActiveWorkout, recalculateStats } = useTrainingStore();
   const [activeTab, setActiveTab] = useState<StatsTab>('overview');
   const [selectedChartName, setSelectedChartName] = useState<string>('');
 
@@ -1652,7 +1652,8 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({ onStartWorkout }) => {
 
             {/* KILÓMETROS REALIZADOS EN BICI, CORRER, NATACIÓN Y REMO (MENSUAL Y ANUAL) */}
             {(() => {
-              const { monthly, yearly, auditItems } = buildDisciplineKmSummaries(completedList, statEntries, 6);
+              const defaultBikeW = Math.round((profile.bikeFtpWatts || 220) * 0.65);
+              const { monthly, yearly, auditItems } = buildDisciplineKmSummaries(completedList, statEntries, 6, new Date(), defaultBikeW);
               const list = kmPeriodMode === 'monthly' ? monthly : yearly;
               const current = list[list.length - 1];
               const previous = list[list.length - 2] || {
@@ -1818,13 +1819,22 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({ onStartWorkout }) => {
                           <Text style={{ color: '#64748B', fontSize: 12 }}>Sin kilómetros registrados en este periodo.</Text>
                         ) : (
                           periodItems.map((it, idx) => (
-                            <View key={`${it.id}_${idx}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 3 }}>
+                            <View key={`${it.id}_${idx}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4, gap: 6 }}>
                               <Text style={{ color: '#E2E8F0', fontSize: 11.5, flex: 1 }} numberOfLines={1}>
                                 {iconByDisc[it.discipline]} {it.date} • {it.title}
                               </Text>
-                              <Text style={{ color: '#38BDF8', fontSize: 11.5, fontWeight: '800', marginLeft: 8 }}>
+                              <Text style={{ color: '#38BDF8', fontSize: 11.5, fontWeight: '800' }}>
                                 {it.km} km
                               </Text>
+                              <TouchableOpacity
+                                style={{ padding: 3 }}
+                                onPress={() => {
+                                  if (it.source === 'stat') deleteStatEntry(it.id);
+                                  else deleteWorkout(it.id);
+                                }}
+                              >
+                                <Trash2 size={13} color="#EF4444" />
+                              </TouchableOpacity>
                             </View>
                           ))
                         )}
