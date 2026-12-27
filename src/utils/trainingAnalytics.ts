@@ -233,17 +233,34 @@ function detectCardioDiscipline(name: string, fallbackModality?: TrainingModalit
   return null;
 }
 
+export interface KmAuditItem {
+  id: string;
+  source: 'workout' | 'stat';
+  date: string;
+  title: string;
+  discipline: CardioKey;
+  km: number;
+}
+
 export function buildDisciplineKmSummaries(
   completedWorkouts: Workout[],
   statEntries: StatEntry[],
   monthCount = 6,
   refDate = new Date()
-): { monthly: DisciplineKmPeriod[]; yearly: DisciplineKmPeriod[] } {
+): { monthly: DisciplineKmPeriod[]; yearly: DisciplineKmPeriod[]; auditItems: KmAuditItem[] } {
   const monthBuckets: Record<string, { bikeM: number; runM: number; swimM: number; rowM: number }> = {};
   const yearBuckets: Record<string, { bikeM: number; runM: number; swimM: number; rowM: number }> = {};
   const seenWorkoutSignatures = new Set<string>();
+  const auditItems: KmAuditItem[] = [];
 
-  const addMeters = (dateStr: string, disc: CardioKey | null, meters: number) => {
+  const addMeters = (
+    id: string,
+    source: 'workout' | 'stat',
+    title: string,
+    dateStr: string,
+    disc: CardioKey | null,
+    meters: number
+  ) => {
     if (!disc || !meters || meters <= 0 || !dateStr || dateStr.length < 7) return;
     const mKey = dateStr.slice(0, 7);
     const yKey = dateStr.slice(0, 4);
@@ -254,6 +271,14 @@ export function buildDisciplineKmSummaries(
       disc === 'bike' ? 'bikeM' : disc === 'running' ? 'runM' : disc === 'swimming' ? 'swimM' : 'rowM';
     monthBuckets[mKey][targetField] += meters;
     yearBuckets[yKey][targetField] += meters;
+    auditItems.push({
+      id,
+      source,
+      date: dateStr,
+      title,
+      discipline: disc,
+      km: Math.round((meters / 1000) * 100) / 100,
+    });
   };
 
   const completedWorkoutIds = new Set(completedWorkouts.map((w) => w.id));
@@ -270,7 +295,7 @@ export function buildDisciplineKmSummaries(
         }
         if (dist > 0 && disc) {
           seenWorkoutSignatures.add(`${w.scheduledDate}|${disc}|${dist}`);
-          addMeters(w.scheduledDate, disc, dist);
+          addMeters(w.id, 'workout', `${w.title} (${s.exerciseName})`, w.scheduledDate, disc, dist);
         }
       }
     }
@@ -279,8 +304,10 @@ export function buildDisciplineKmSummaries(
   // Sumar también marcas de Estadísticas que no provengan de un workout ya contado arriba
   for (const e of statEntries) {
     if (e.workoutId && completedWorkoutIds.has(e.workoutId)) continue;
+    const fromName = detectCardioDiscipline(e.name);
     const disc: CardioKey | null =
-      e.category === 'bike'
+      fromName ||
+      (e.category === 'bike'
         ? 'bike'
         : e.category === 'running'
         ? 'running'
@@ -288,7 +315,7 @@ export function buildDisciplineKmSummaries(
         ? 'swimming'
         : e.category === 'rowing'
         ? 'rowing'
-        : detectCardioDiscipline(e.name);
+        : null);
     let dist = e.distanceM || 0;
     if (dist <= 0 && disc === 'bike' && e.watts && e.durationSec) {
       dist = estimateBikeMetersFromWatts(e.watts, e.durationSec) || 0;
@@ -297,7 +324,7 @@ export function buildDisciplineKmSummaries(
     if (disc && seenWorkoutSignatures.has(`${e.date}|${disc}|${dist}`)) {
       continue;
     }
-    addMeters(e.date, disc, dist);
+    addMeters(e.id, 'stat', e.name, e.date, disc, dist);
   }
 
   const toKm = (m: number) => Math.round((m / 1000) * 100) / 100;
@@ -345,5 +372,5 @@ export function buildDisciplineKmSummaries(
     };
   });
 
-  return { monthly, yearly };
+  return { monthly, yearly, auditItems };
 }

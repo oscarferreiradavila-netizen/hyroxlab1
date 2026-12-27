@@ -49,6 +49,7 @@ interface TrainingState {
   addStatEntry: (entry: StatEntry) => Promise<void>;
   addStatEntries: (entries: StatEntry[]) => Promise<void>;
   deleteStatEntry: (id: string) => Promise<void>;
+  recalculateStats: () => Promise<number>;
   undoLastDelete: () => Promise<void>;
   dismissLastDeleted: () => void;
   clearActiveWorkout: () => void;
@@ -1168,6 +1169,37 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     });
     await AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(updated));
     get().syncToCloud().catch(() => {});
+  },
+
+  recalculateStats: async () => {
+    const keys = getStorageKeys(get().activeUserId);
+    const currentStats = get().statEntries;
+    const currentWorkouts = get().workouts;
+    const seen = new Set<string>();
+    const cleaned: StatEntry[] = [];
+    let fixedCount = 0;
+
+    for (const e of currentStats) {
+      const linked = e.workoutId ? currentWorkouts.find((w) => w.id === e.workoutId) : undefined;
+      const newCat =
+        e.category === 'hyrox'
+          ? 'hyrox'
+          : classifyExerciseCategory(e.name, linked?.modality || (e.category === 'sports' ? 'other_sport' : 'strength'));
+
+      if (newCat !== e.category) fixedCount++;
+      const sig = `${e.date}|${newCat}|${e.name}|${e.distanceM || 0}|${e.durationSec || 0}|${e.weightKg || 0}`;
+      if (seen.has(sig)) {
+        fixedCount++;
+        continue;
+      }
+      seen.add(sig);
+      cleaned.push({ ...e, category: newCat });
+    }
+
+    set({ statEntries: cleaned });
+    await AsyncStorage.setItem(keys.STAT_ENTRIES, JSON.stringify(cleaned));
+    get().syncToCloud().catch(() => {});
+    return fixedCount;
   },
 
   undoLastDelete: async () => {

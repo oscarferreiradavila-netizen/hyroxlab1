@@ -157,7 +157,7 @@ interface StatsScreenProps {
 }
 
 export const StatsScreen: React.FC<StatsScreenProps> = ({ onStartWorkout }) => {
-  const { profile, records, workouts, statEntries, addStatEntry, addStatEntries, deleteStatEntry, updateProfile, setActiveWorkout } = useTrainingStore();
+  const { profile, records, workouts, statEntries, addStatEntry, addStatEntries, deleteStatEntry, updateProfile, setActiveWorkout, recalculateStats } = useTrainingStore();
   const [activeTab, setActiveTab] = useState<StatsTab>('overview');
   const [selectedChartName, setSelectedChartName] = useState<string>('');
 
@@ -180,6 +180,7 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({ onStartWorkout }) => {
   const [rowingFilter, setRowingFilter] = useState<'all' | 'gym' | 'casa'>('all');
   const [kmPeriodMode, setKmPeriodMode] = useState<'monthly' | 'yearly'>('monthly');
   const [kmChartDiscipline, setKmChartDiscipline] = useState<'total' | 'bike' | 'running' | 'swimming' | 'rowing'>('total');
+  const [showKmAudit, setShowKmAudit] = useState(false);
 
   // Formulario de nueva marca
   const [nameInput, setNameInput] = useState('');
@@ -1651,7 +1652,7 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({ onStartWorkout }) => {
 
             {/* KILÓMETROS REALIZADOS EN BICI, CORRER, NATACIÓN Y REMO (MENSUAL Y ANUAL) */}
             {(() => {
-              const { monthly, yearly } = buildDisciplineKmSummaries(completedList, statEntries, 6);
+              const { monthly, yearly, auditItems } = buildDisciplineKmSummaries(completedList, statEntries, 6);
               const list = kmPeriodMode === 'monthly' ? monthly : yearly;
               const current = list[list.length - 1];
               const previous = list[list.length - 2] || {
@@ -1753,9 +1754,83 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({ onStartWorkout }) => {
                     })}
                   </View>
 
-                  <Text style={{ fontSize: 10.5, color: '#64748B', marginBottom: 8 }}>
-                    *Si ves una cifra rara, revisa en Historial / Marcas si algún entreno tiene metros de más (ej: 10.000 m = 10 km).
-                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        backgroundColor: '#0F172A',
+                        borderWidth: 1,
+                        borderColor: '#38BDF8',
+                        borderRadius: 9,
+                        paddingVertical: 8,
+                        alignItems: 'center',
+                      }}
+                      onPress={async () => {
+                        const fixed = await recalculateStats();
+                        setShowKmAudit(true);
+                        showAlert(
+                          '🔄 Estadísticas Recalculadas',
+                          fixed > 0
+                            ? `Se han corregido ${fixed} registros antiguos/duplicados (Remo, Bici, Carrera, Natación).`
+                            : 'Todas tus marcas y kilómetros han sido recalculados.'
+                        );
+                      }}
+                    >
+                      <Text style={{ color: '#38BDF8', fontSize: 11.5, fontWeight: '900' }}>
+                        🔄 RECALCULAR ESTADÍSTICAS
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        backgroundColor: '#0F172A',
+                        borderWidth: 1,
+                        borderColor: showKmAudit ? '#F59E0B' : '#334155',
+                        borderRadius: 9,
+                        paddingVertical: 8,
+                        alignItems: 'center',
+                      }}
+                      onPress={() => setShowKmAudit((v) => !v)}
+                    >
+                      <Text style={{ color: showKmAudit ? '#F59E0B' : '#94A3B8', fontSize: 11.5, fontWeight: '800' }}>
+                        {showKmAudit ? 'Ocultar desglose ▲' : 'Ver de dónde salen km ▾'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {showKmAudit && (() => {
+                    const periodPrefix = current.key;
+                    const periodItems = auditItems
+                      .filter((it) => it.date.startsWith(periodPrefix))
+                      .sort((a, b) => b.date.localeCompare(a.date));
+                    const iconByDisc: Record<string, string> = {
+                      bike: '🚴',
+                      running: '🏃',
+                      swimming: '🏊',
+                      rowing: '🚣',
+                    };
+                    return (
+                      <View style={{ backgroundColor: '#0F172A', borderRadius: 10, padding: 10, marginBottom: 10, gap: 5 }}>
+                        <Text style={{ fontSize: 10.5, fontWeight: '900', color: '#F59E0B', marginBottom: 2 }}>
+                          DESGLOSE DE {current.label.toUpperCase()} ({periodItems.length} registros):
+                        </Text>
+                        {periodItems.length === 0 ? (
+                          <Text style={{ color: '#64748B', fontSize: 12 }}>Sin kilómetros registrados en este periodo.</Text>
+                        ) : (
+                          periodItems.map((it, idx) => (
+                            <View key={`${it.id}_${idx}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 3 }}>
+                              <Text style={{ color: '#E2E8F0', fontSize: 11.5, flex: 1 }} numberOfLines={1}>
+                                {iconByDisc[it.discipline]} {it.date} • {it.title}
+                              </Text>
+                              <Text style={{ color: '#38BDF8', fontSize: 11.5, fontWeight: '800', marginLeft: 8 }}>
+                                {it.km} km
+                              </Text>
+                            </View>
+                          ))
+                        )}
+                      </View>
+                    );
+                  })()}
 
                   {/* Selector de disciplina para gráfico comparativo */}
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
