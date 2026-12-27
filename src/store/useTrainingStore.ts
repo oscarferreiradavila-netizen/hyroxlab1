@@ -420,12 +420,12 @@ function classifyExerciseCategory(
   if (exLower.includes('bici') || exLower.includes('bike')) {
     return 'bike';
   }
-  if (exLower.includes('nad') || exLower.includes('crol') || exLower.includes('piscina') || exLower.includes('espalda') || exLower.includes('braza')) {
+  if (/\b(nadar|natación|natacion|crol|piscina|espalda|braza)\b/.test(exLower)) {
     return 'swimming';
   }
   if (
     !HYROX_STATION_KEYWORDS.some((k) => exLower.includes(k)) &&
-    (exLower.includes('carrera') || exLower.includes('correr') || exLower.includes('run') || exLower.includes('trote'))
+    /\b(carrera|correr|running|run|trote)\b/.test(exLower)
   ) {
     return 'running';
   }

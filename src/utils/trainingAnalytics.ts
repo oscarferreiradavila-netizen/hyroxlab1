@@ -214,14 +214,15 @@ function detectCardioDiscipline(name: string, fallbackModality?: TrainingModalit
     lower.includes('remo manc') ||
     lower.includes('remo en punta') ||
     lower.includes('remo gironda') ||
-    lower.includes('pendlay')
+    lower.includes('pendlay') ||
+    lower.includes('seal row')
   ) {
     return null;
   }
-  if (lower.includes('bici') || lower.includes('bike')) return 'bike';
-  if (lower.includes('nad') || lower.includes('crol') || lower.includes('piscina') || lower.includes('espalda') || lower.includes('braza')) return 'swimming';
-  if (lower.includes('remo') || lower.includes('rowerg') || lower.includes('row')) return 'rowing';
-  if (lower.includes('carrera') || lower.includes('correr') || lower.includes('run') || lower.includes('maratón') || lower.includes('maraton') || lower.includes('km')) {
+  if (/\b(bici|bike|bikeerg|ciclismo|spinning)\b/.test(lower)) return 'bike';
+  if (/\b(nadar|natación|natacion|crol|piscina|espalda|braza|mariposa)\b/.test(lower)) return 'swimming';
+  if (/\b(remo|rowerg|rowing|row)\b/.test(lower)) return 'rowing';
+  if (/\b(carrera|correr|running|run|trote|rodaje|series|maratón|maraton|fartlek)\b/.test(lower)) {
     return 'running';
   }
   if (fallbackModality === 'bike_erg') return 'bike';
@@ -239,6 +240,7 @@ export function buildDisciplineKmSummaries(
 ): { monthly: DisciplineKmPeriod[]; yearly: DisciplineKmPeriod[] } {
   const monthBuckets: Record<string, { bikeM: number; runM: number; swimM: number; rowM: number }> = {};
   const yearBuckets: Record<string, { bikeM: number; runM: number; swimM: number; rowM: number }> = {};
+  const seenWorkoutSignatures = new Set<string>();
 
   const addMeters = (dateStr: string, disc: CardioKey | null, meters: number) => {
     if (!disc || !meters || meters <= 0 || !dateStr || dateStr.length < 7) return;
@@ -261,7 +263,10 @@ export function buildDisciplineKmSummaries(
         const dist = s.actualDistanceM ?? s.targetDistanceM ?? 0;
         if (dist > 0) {
           const disc = detectCardioDiscipline(s.exerciseName, w.modality);
-          addMeters(w.scheduledDate, disc, dist);
+          if (disc) {
+            seenWorkoutSignatures.add(`${w.scheduledDate}|${disc}|${dist}`);
+            addMeters(w.scheduledDate, disc, dist);
+          }
         }
       }
     }
@@ -281,6 +286,9 @@ export function buildDisciplineKmSummaries(
         : e.category === 'rowing'
         ? 'rowing'
         : detectCardioDiscipline(e.name);
+    if (disc && seenWorkoutSignatures.has(`${e.date}|${disc}|${e.distanceM}`)) {
+      continue;
+    }
     addMeters(e.date, disc, e.distanceM);
   }
 
