@@ -1187,7 +1187,10 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
           : classifyExerciseCategory(e.name, linked?.modality || (e.category === 'sports' ? 'other_sport' : 'strength'));
 
       if (newCat !== e.category) fixedCount++;
-      const sig = `${e.date}|${newCat}|${e.name}|${e.distanceM || 0}|${e.durationSec || 0}|${e.weightKg || 0}`;
+      const sig =
+        e.distanceM && e.distanceM > 0 && newCat !== 'hyrox'
+          ? `${e.date}|${newCat}|${e.name}|${e.distanceM}`
+          : `${e.date}|${newCat}|${e.name}|${e.distanceM || 0}|${e.durationSec || 0}|${e.weightKg || 0}`;
       if (seen.has(sig)) {
         fixedCount++;
         continue;
