@@ -1,5 +1,6 @@
 import { Workout, TrainingModality, StatEntry } from '../types/training';
 import { formatDurationMin } from './formatters';
+import { estimateBikeMetersFromWatts } from './ergMath';
 
 export interface ModalityStat {
   modality: TrainingModality;
@@ -260,13 +261,16 @@ export function buildDisciplineKmSummaries(
   for (const w of completedWorkouts) {
     for (const b of w.blocks) {
       for (const s of b.sets) {
-        const dist = s.actualDistanceM ?? s.targetDistanceM ?? 0;
-        if (dist > 0) {
-          const disc = detectCardioDiscipline(s.exerciseName, w.modality);
-          if (disc) {
-            seenWorkoutSignatures.add(`${w.scheduledDate}|${disc}|${dist}`);
-            addMeters(w.scheduledDate, disc, dist);
-          }
+        let dist = s.actualDistanceM ?? s.targetDistanceM ?? 0;
+        const disc = detectCardioDiscipline(s.exerciseName, w.modality);
+        if (dist <= 0 && disc === 'bike') {
+          const wts = s.actualWattsAvg ?? s.targetWatts;
+          const dur = s.actualDurationSec ?? s.targetDurationSec ?? (w.durationMin ? w.durationMin * 60 : 0);
+          dist = estimateBikeMetersFromWatts(wts, dur) || 0;
+        }
+        if (dist > 0 && disc) {
+          seenWorkoutSignatures.add(`${w.scheduledDate}|${disc}|${dist}`);
+          addMeters(w.scheduledDate, disc, dist);
         }
       }
     }
@@ -274,7 +278,6 @@ export function buildDisciplineKmSummaries(
 
   // Sumar también marcas de Estadísticas que no provengan de un workout ya contado arriba
   for (const e of statEntries) {
-    if (!e.distanceM || e.distanceM <= 0) continue;
     if (e.workoutId && completedWorkoutIds.has(e.workoutId)) continue;
     const disc: CardioKey | null =
       e.category === 'bike'
@@ -286,10 +289,15 @@ export function buildDisciplineKmSummaries(
         : e.category === 'rowing'
         ? 'rowing'
         : detectCardioDiscipline(e.name);
-    if (disc && seenWorkoutSignatures.has(`${e.date}|${disc}|${e.distanceM}`)) {
+    let dist = e.distanceM || 0;
+    if (dist <= 0 && disc === 'bike' && e.watts && e.durationSec) {
+      dist = estimateBikeMetersFromWatts(e.watts, e.durationSec) || 0;
+    }
+    if (dist <= 0) continue;
+    if (disc && seenWorkoutSignatures.has(`${e.date}|${disc}|${dist}`)) {
       continue;
     }
-    addMeters(e.date, disc, e.distanceM);
+    addMeters(e.date, disc, dist);
   }
 
   const toKm = (m: number) => Math.round((m / 1000) * 100) / 100;

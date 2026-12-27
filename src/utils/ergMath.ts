@@ -26,3 +26,10 @@ export function pace500mToWatts(secPer500?: number): number | null {
   if (!secPer500 || secPer500 <= 0) return null;
   return Math.round(2.8 / Math.pow(secPer500 / 500, 3));
 }
+
+export function estimateBikeMetersFromWatts(watts?: number, durationSec?: number): number | null {
+  if (!watts || watts <= 0 || !durationSec || durationSec <= 0) return null;
+  const kmh = wattsToBikeKmh(watts);
+  if (!kmh) return null;
+  return Math.round(kmh * (durationSec / 3600) * 1000);
+}

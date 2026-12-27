@@ -11,6 +11,7 @@ import {
 import { X, Plus, CheckCircle2 } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { TrainingModality, Workout, WorkoutSet } from '../types/training';
+import { estimateBikeMetersFromWatts, wattsToBikeKmh } from '../utils/ergMath';
 import { analyzePostWorkoutImpressions } from '../services/geminiCoach';
 import { showAlert } from '../utils/alert';
 
@@ -52,6 +53,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
   const [durationMin, setDurationMin] = useState('45');
   const [distanceM, setDistanceM] = useState('');
   const [watts, setWatts] = useState('');
+  const [bikeSpeedKmh, setBikeSpeedKmh] = useState('');
   const [calories, setCalories] = useState('');
   const [avgHr, setAvgHr] = useState('');
   const [maxHr, setMaxHr] = useState('');
@@ -91,6 +93,7 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
       setDurationMin('45');
       setDistanceM('');
       setWatts('');
+      setBikeSpeedKmh('');
       setCalories('');
       setAvgHr('');
       setMaxHr('');
@@ -125,8 +128,16 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
   const handleSave = async () => {
     const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim()) ? dateStr.trim() : daysAgoIso(0);
     const mins = parseInt(durationMin, 10) || 45;
-    const dist = distanceM ? parseInt(distanceM, 10) : undefined;
     const avgW = watts ? parseInt(watts, 10) : undefined;
+    const spdKmh = bikeSpeedKmh ? parseFloat(bikeSpeedKmh.replace(',', '.')) : undefined;
+    let dist = distanceM ? parseInt(distanceM, 10) : undefined;
+    if (!dist && modality === 'bike_erg') {
+      if (spdKmh && spdKmh > 0) {
+        dist = Math.round(spdKmh * (mins / 60) * 1000);
+      } else if (avgW && avgW > 0) {
+        dist = estimateBikeMetersFromWatts(avgW, mins * 60) || undefined;
+      }
+    }
     const cals = calories ? parseInt(calories, 10) : undefined;
     const hrAvg = avgHr ? parseInt(avgHr, 10) : undefined;
     const hrMax = maxHr ? parseInt(maxHr, 10) : undefined;
@@ -350,6 +361,38 @@ export const ManualWorkoutModal: React.FC<ManualWorkoutModalProps> = ({
                 />
               </View>
             </View>
+
+            {modality === 'bike_erg' && (
+              <View style={{ marginBottom: 10 }}>
+                <Text style={styles.miniLabel}>O VELOCIDAD MEDIA EN BICI (KM/H) — CALCULA LOS KM SOLA:</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <TextInput
+                    style={[styles.numInput, { flex: 1 }]}
+                    value={bikeSpeedKmh}
+                    onChangeText={setBikeSpeedKmh}
+                    keyboardType="numeric"
+                    placeholder="Ej: 32.5"
+                    placeholderTextColor="#64748B"
+                  />
+                  <Text style={{ color: '#38BDF8', fontSize: 12, fontWeight: '800', flex: 1.4 }}>
+                    {(() => {
+                      const mins = parseInt(durationMin, 10) || 0;
+                      const spd = parseFloat(bikeSpeedKmh.replace(',', '.'));
+                      const wts = parseInt(watts, 10);
+                      if (spd > 0 && mins > 0) {
+                        return `≈ ${((spd * mins) / 60).toFixed(1)} km`;
+                      }
+                      if (wts > 0 && mins > 0) {
+                        const kmh = wattsToBikeKmh(wts);
+                        const km = kmh ? ((kmh * mins) / 60).toFixed(1) : null;
+                        return km ? `≈ ${km} km (${kmh} km/h)` : '';
+                      }
+                      return 'Pon km/h o vatios + min';
+                    })()}
+                  </Text>
+                </View>
+              </View>
+            )}
 
             <View style={styles.gridRow}>
               <View style={styles.gridItem}>
