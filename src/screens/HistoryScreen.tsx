@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { Calendar, Clock, Flame, Heart, Zap, Plus, Pencil, Trash2, Star, Play } from 'lucide-react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal } from 'react-native';
+import { Calendar, Clock, Flame, Heart, Zap, Plus, Pencil, Trash2, Star, Play, X, ChevronRight } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { ManualWorkoutModal } from '../components/ManualWorkoutModal';
 import { Workout } from '../types/training';
@@ -37,6 +37,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onRepeatWorkout })
   };
   const [showManualModal, setShowManualModal] = useState(false);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+  const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
   const completedList = workouts.filter((w) => w.status === 'completed');
 
   const handleConfirmDelete = (workout: Workout) => {
@@ -123,7 +124,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onRepeatWorkout })
             const avgWatts = countWatts > 0 ? Math.round(totalWatts / countWatts) : null;
 
             return (
-              <View key={workout.id} style={styles.workoutCard}>
+              <TouchableOpacity
+                key={workout.id}
+                style={styles.workoutCard}
+                activeOpacity={0.85}
+                onPress={() => setSelectedWorkout(workout)}
+              >
                 <View style={styles.cardTopRow}>
                   <Text style={styles.cardTitle}>{workout.title}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -208,28 +214,15 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onRepeatWorkout })
                 </View>
 
                 {workout.athleteNotes && (
-                  <Text style={styles.notesText}>"{workout.athleteNotes}"</Text>
+                  <Text style={styles.notesText} numberOfLines={2}>"{workout.athleteNotes}"</Text>
                 )}
 
-                {workout.coachFeedback && (
-                  <View
-                    style={{
-                      backgroundColor: '#0F172A',
-                      borderLeftWidth: 3,
-                      borderLeftColor: '#10B981',
-                      padding: 10,
-                      borderRadius: 8,
-                      marginBottom: 8,
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#10B981', marginBottom: 2 }}>
-                      💬 FEEDBACK DEL COACH:
-                    </Text>
-                    <Text style={{ fontSize: 12, color: '#CBD5E1', lineHeight: 17 }}>
-                      {workout.coachFeedback}
-                    </Text>
-                  </View>
-                )}
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: workout.coachFeedback ? '#10B981' : '#64748B' }}>
+                    {workout.coachFeedback ? '💬 Toca para ver comentario del Coach y ejercicios' : 'Toca para ver ejercicios'}
+                  </Text>
+                  <ChevronRight size={15} color="#64748B" />
+                </View>
 
                 {/* Zonas de FC si existen */}
                 {workout.heartRate?.timeInZ1Sec !== undefined && (
@@ -244,11 +237,99 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onRepeatWorkout })
                     </View>
                   </View>
                 )}
-              </View>
+              </TouchableOpacity>
             );
           })
         )}
       </ScrollView>
+
+      {/* MODAL DETALLE DEL ENTRENAMIENTO (AL PULSAR) */}
+      <Modal visible={selectedWorkout !== null} transparent animationType="fade">
+        <View style={styles.detailOverlay}>
+          <View style={styles.detailCard}>
+            <View style={styles.detailHeader}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.detailTitle}>{selectedWorkout?.title}</Text>
+                <Text style={styles.detailSub}>
+                  {selectedWorkout?.scheduledDate} • {formatDurationMin(selectedWorkout?.durationMin)}
+                  {selectedWorkout?.postRpe ? ` • RPE ${selectedWorkout.postRpe}/10` : ''}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setSelectedWorkout(null)} style={{ padding: 4 }}>
+                <X size={20} color="#94A3B8" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 420 }}>
+              {selectedWorkout?.athleteNotes && (
+                <View style={styles.detailSection}>
+                  <Text style={styles.detailLabel}>📝 TUS SENSACIONES / NOTAS</Text>
+                  <Text style={styles.detailText}>"{selectedWorkout.athleteNotes}"</Text>
+                </View>
+              )}
+
+              {selectedWorkout?.coachFeedback && (
+                <View style={[styles.detailSection, { borderLeftWidth: 3, borderLeftColor: '#10B981' }]}>
+                  <Text style={[styles.detailLabel, { color: '#10B981' }]}>💬 COMENTARIO DEL COACH</Text>
+                  <Text style={styles.detailText}>{selectedWorkout.coachFeedback}</Text>
+                </View>
+              )}
+
+              {selectedWorkout?.blocks?.map((blk, bIdx) => (
+                <View key={blk.id || bIdx} style={styles.detailSection}>
+                  <Text style={styles.detailLabel}>{blk.title.toUpperCase()}</Text>
+                  {blk.sets.map((s, sIdx) => {
+                    const w = s.actualWeightKg ?? s.targetWeightKg;
+                    const r = s.actualReps ?? s.targetReps;
+                    const d = s.actualDistanceM ?? s.targetDistanceM;
+                    const dur = s.actualDurationSec ?? s.targetDurationSec;
+                    const wat = s.actualWattsAvg ?? s.targetWatts;
+                    const durTxt = dur ? `${Math.floor(dur / 60)}:${(dur % 60).toString().padStart(2, '0')}` : '';
+                    return (
+                      <Text key={s.id || sIdx} style={styles.detailSetLine}>
+                        • {s.exerciseName}
+                        {w ? ` — ${w} kg` : ''}
+                        {r ? ` × ${r} reps` : ''}
+                        {d ? ` • ${d} m` : ''}
+                        {durTxt ? ` • ${durTxt}` : ''}
+                        {wat ? ` • ${wat} W` : ''}
+                      </Text>
+                    );
+                  })}
+                </View>
+              ))}
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+              <TouchableOpacity
+                style={[styles.detailActionBtn, { backgroundColor: '#10B981', flex: 1.3 }]}
+                onPress={() => {
+                  if (!selectedWorkout) return;
+                  const w = selectedWorkout;
+                  setSelectedWorkout(null);
+                  handleRepeat(w);
+                }}
+              >
+                <Play size={14} color="#0F172A" fill="#0F172A" />
+                <Text style={styles.detailActionText}>HACER DE NUEVO</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.detailActionBtn, { backgroundColor: '#38BDF8', flex: 1 }]}
+                onPress={() => {
+                  if (!selectedWorkout) return;
+                  const w = selectedWorkout;
+                  setSelectedWorkout(null);
+                  setEditingWorkout(w);
+                  setShowManualModal(true);
+                }}
+              >
+                <Pencil size={14} color="#0F172A" />
+                <Text style={styles.detailActionText}>EDITAR</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -371,5 +452,74 @@ const styles = StyleSheet.create({
   },
   zoneSegment: {
     height: '100%',
+  },
+  detailOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 23, 0.85)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  detailCard: {
+    backgroundColor: '#1E293B',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#334155',
+  },
+  detailHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#334155',
+    paddingBottom: 10,
+  },
+  detailTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#F8FAFC',
+  },
+  detailSub: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 2,
+    fontWeight: '700',
+  },
+  detailSection: {
+    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    padding: 11,
+    marginBottom: 10,
+  },
+  detailLabel: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#F59E0B',
+    marginBottom: 5,
+  },
+  detailText: {
+    fontSize: 13,
+    color: '#E2E8F0',
+    lineHeight: 19,
+  },
+  detailSetLine: {
+    fontSize: 13,
+    color: '#CBD5E1',
+    marginBottom: 4,
+    lineHeight: 18,
+  },
+  detailActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  detailActionText: {
+    color: '#0F172A',
+    fontSize: 12,
+    fontWeight: '900',
   },
 });
