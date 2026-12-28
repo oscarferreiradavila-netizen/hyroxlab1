@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import Svg, { Rect, Circle, Line, Path, G } from 'react-native-svg';
 
-export type ExerciseGroup = 'Todos' | 'Pierna' | 'Pecho' | 'Espalda' | 'Hombro' | 'Brazos' | 'Máquinas' | 'Cardio / Erg';
+export type ExerciseGroup = 'Todos' | 'Pierna' | 'Pecho' | 'Espalda' | 'Hombro' | 'Brazos' | 'Core' | 'Máquinas' | 'Cardio / Erg';
 
 export interface VisualExerciseItem {
   id: string;
@@ -14,6 +14,8 @@ export interface VisualExerciseItem {
     | 'squat'
     | 'deadlift'
     | 'bench'
+    | 'pushup'
+    | 'burpee'
     | 'ohp'
     | 'pulldown'
     | 'cable_row'
@@ -26,6 +28,12 @@ export interface VisualExerciseItem {
     | 'bicep_curl'
     | 'tricep_cable'
     | 'barbell_row'
+    | 'plank'
+    | 'crunch'
+    | 'leg_raises'
+    | 'russian_twist'
+    | 'bicycle_crunch'
+    | 'mountain_climbers'
     | 'row_erg'
     | 'bike_erg'
     | 'skierg'
@@ -40,6 +48,7 @@ export const GYM_VISUAL_EXERCISES: VisualExerciseItem[] = [
   { id: 'ex_leg_curl', name: 'Curl Femoral (Máquina)', shortName: 'Curl Femoral', group: 'Pierna', subGroup: 'Máquinas', iconType: 'leg_curl' },
   { id: 'ex_hip_thrust', name: 'Hip Thrust', shortName: 'Hip Thrust', group: 'Pierna', iconType: 'hip_thrust' },
   { id: 'ex_bench', name: 'Press Banca', shortName: 'Press Banca', group: 'Pecho', iconType: 'bench' },
+  { id: 'ex_pushup', name: 'Flexiones (Push-Ups)', shortName: 'Flexiones', group: 'Pecho', iconType: 'pushup' },
   { id: 'ex_pec_deck', name: 'Contractora / Pec Deck (Máquina)', shortName: 'Pec Deck', group: 'Pecho', subGroup: 'Máquinas', iconType: 'pec_deck' },
   { id: 'ex_pulldown', name: 'Jalón al Pecho (Polea)', shortName: 'Jalón Polea', group: 'Espalda', subGroup: 'Máquinas', iconType: 'pulldown' },
   { id: 'ex_cable_row', name: 'Remo en Polea Baja (Gironda)', shortName: 'Remo Polea', group: 'Espalda', subGroup: 'Máquinas', iconType: 'cable_row' },
@@ -48,6 +57,13 @@ export const GYM_VISUAL_EXERCISES: VisualExerciseItem[] = [
   { id: 'ex_ohp', name: 'Press Militar', shortName: 'Press Militar', group: 'Hombro', iconType: 'ohp' },
   { id: 'ex_bicep', name: 'Curl de Bíceps (Mancuernas)', shortName: 'Curl Bíceps', group: 'Brazos', iconType: 'bicep_curl' },
   { id: 'ex_tricep', name: 'Tríceps en Polea', shortName: 'Tríceps Polea', group: 'Brazos', subGroup: 'Máquinas', iconType: 'tricep_cable' },
+  { id: 'ex_plank', name: 'Plancha Abdominal (Plank)', shortName: 'Plancha', group: 'Core', iconType: 'plank' },
+  { id: 'ex_crunch', name: 'Crunch Abdominal', shortName: 'Crunch', group: 'Core', iconType: 'crunch' },
+  { id: 'ex_leg_raises', name: 'Elevación de Piernas (Core)', shortName: 'Elev. Piernas', group: 'Core', iconType: 'leg_raises' },
+  { id: 'ex_russian_twist', name: 'Giros Rusos (Russian Twist)', shortName: 'Giros Rusos', group: 'Core', iconType: 'russian_twist' },
+  { id: 'ex_bicycle', name: 'Abdominales Bicicleta', shortName: 'Bicicleta Abs', group: 'Core', iconType: 'bicycle_crunch' },
+  { id: 'ex_climbers', name: 'Escaladores (Mountain Climbers)', shortName: 'Escaladores', group: 'Core', iconType: 'mountain_climbers' },
+  { id: 'ex_burpee', name: 'Burpees', shortName: 'Burpees', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'burpee' },
   { id: 'ex_running', name: 'Carrera (Correr)', shortName: 'Correr', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'running' },
   { id: 'ex_row_erg_gym', name: 'Remo Gym (RowErg)', shortName: 'Remo Gym', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'row_erg' },
   { id: 'ex_row_erg_casa', name: 'Remo Casa', shortName: 'Remo Casa', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'row_erg' },
@@ -283,6 +299,80 @@ const ExerciseIllustration: React.FC<{ type: VisualExerciseItem['iconType']; act
           <Line x1="10" y1="28" x2="18" y2="28" stroke={accent} strokeWidth="2" strokeLinecap="round" />
         </G>
       )}
+
+      {type === 'pushup' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx="47" cy="24" r="3.5" fill={body} />
+          <Path d="M12 43 L44 27 M41 29 L43 44 M37 31 L39 44" stroke={body} strokeWidth="3" fill="none" strokeLinecap="round" />
+          <Path d="M30 16 L30 24 M27 21 L30 24 L33 21" stroke={accent} strokeWidth="2" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'burpee' && (
+        <G>
+          <Line x1="8" y1="47" x2="56" y2="47" stroke={frame} strokeWidth="2" strokeLinecap="round" />
+          <Circle cx="32" cy="12" r="3.5" fill={body} />
+          <Path d="M32 16 L32 30 L26 42 M32 30 L38 42 M32 20 L24 8 M32 20 L40 8" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <Path d="M16 24 L16 14 M13 17 L16 14 L19 17" stroke={accent} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <Path d="M48 24 L48 14 M45 17 L48 14 L51 17" stroke={accent} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'plank' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx="48" cy="28" r="3.5" fill={body} />
+          <Path d="M12 43 L44 31 M44 31 L42 43 L48 43" stroke={body} strokeWidth="3" fill="none" strokeLinecap="round" />
+          <Line x1="20" y1="24" x2="38" y2="24" stroke={accent} strokeWidth="2.2" strokeDasharray="3,3" />
+        </G>
+      )}
+
+      {type === 'crunch' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx="20" cy="24" r="3.5" fill={body} />
+          <Path d="M22 28 L31 41 L42 29 L50 43" stroke={body} strokeWidth="3" fill="none" strokeLinecap="round" />
+          <Path d="M26 24 L31 19" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'leg_raises' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx="16" cy="39" r="3.5" fill={body} />
+          <Path d="M20 42 L34 42 L44 16" stroke={body} strokeWidth="3" fill="none" strokeLinecap="round" />
+          <Path d="M48 32 L48 18 M45 21 L48 18 L51 21" stroke={accent} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'russian_twist' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx="25" cy="18" r="3.5" fill={body} />
+          <Path d="M26 22 L32 39 L44 30 L50 38" stroke={body} strokeWidth="3" fill="none" strokeLinecap="round" />
+          <Circle cx="36" cy="26" r="4.5" fill={accent} />
+          <Path d="M18 24 Q36 18 46 28" stroke={accent} strokeWidth="1.8" fill="none" strokeDasharray="2,2" />
+        </G>
+      )}
+
+      {type === 'bicycle_crunch' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx="18" cy="26" r="3.5" fill={body} />
+          <Path d="M21 29 L31 41 L39 27 L47 33 M31 41 L52 38" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <Path d="M22 25 L36 25" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'mountain_climbers' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx="47" cy="21" r="3.5" fill={body} />
+          <Path d="M12 43 L44 25 M41 27 L43 44 M28 34 L34 42 M18 39 L26 30" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <Line x1="25" y1="22" x2="35" y2="22" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
+        </G>
+      )}
     </Svg>
   );
 };
@@ -301,8 +391,8 @@ export const ExerciseVisualPicker: React.FC<ExerciseVisualPickerProps> = ({
   const [group, setGroup] = useState<ExerciseGroup>('Todos');
 
   const groups: ExerciseGroup[] = includeErgs
-    ? ['Todos', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos', 'Cardio / Erg']
-    : ['Todos', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos'];
+    ? ['Todos', 'Core', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos', 'Cardio / Erg']
+    : ['Todos', 'Core', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos'];
 
   const items = GYM_VISUAL_EXERCISES.filter((item) => {
     if (!includeErgs && item.group === 'Cardio / Erg') return false;
