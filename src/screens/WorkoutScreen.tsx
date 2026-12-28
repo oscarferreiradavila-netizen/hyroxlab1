@@ -707,9 +707,9 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
             </View>
 
             <View style={styles.blockContainer}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <Text style={styles.blockTitle}>
-                  Añadir a {customBlocks[activeBlockIdx]?.title}
+                  {customBlocks[activeBlockIdx]?.title} ({customBlocks[activeBlockIdx]?.sets.length || 0} ej.)
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={{ color: '#94A3B8', fontSize: 11, fontWeight: '800' }}>RONDAS:</Text>
@@ -730,11 +730,63 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                   </TouchableOpacity>
                 </View>
               </View>
+
+              {/* Ejercicios ya añadidos en esta superserie (visibles arriba mientras añades más) */}
+              {(customBlocks[activeBlockIdx]?.sets.length || 0) > 0 && (
+                <View
+                  style={{
+                    backgroundColor: '#0F172A',
+                    borderRadius: 10,
+                    padding: 10,
+                    marginBottom: 10,
+                    borderWidth: 1,
+                    borderColor: '#334155',
+                    gap: 4,
+                  }}
+                >
+                  <Text style={{ color: '#F59E0B', fontSize: 10.5, fontWeight: '900', marginBottom: 2 }}>
+                    EJERCICIOS EN {customBlocks[activeBlockIdx]?.title.toUpperCase()} ({customBlocks[activeBlockIdx]?.rounds} RONDAS):
+                  </Text>
+                  {customBlocks[activeBlockIdx]?.sets.map((cs, sIdx) => (
+                    <View
+                      key={cs.id}
+                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}
+                    >
+                      <Text style={{ color: '#E2E8F0', fontSize: 13, flex: 1 }}>
+                        {sIdx + 1}. {cs.exerciseName}
+                        {cs.targetWeightKg ? ` — ${cs.targetWeightKg} kg` : ''}
+                        {cs.targetReps ? ` × ${cs.targetReps} reps` : ''}
+                        {cs.targetDistanceM ? ` • ${cs.targetDistanceM} m` : ''}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => handleRemoveCustomExercise(customBlocks[activeBlockIdx].id, cs.id)}
+                        style={{ padding: 3 }}
+                      >
+                        <X size={14} color="#EF4444" />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+
               <ExerciseVisualPicker
                 selectedName={customExerciseName}
                 onSelect={(name) => setCustomExerciseName(name)}
                 includeErgs={true}
               />
+
+              {customExerciseName.trim().length > 0 && (
+                <TouchableOpacity
+                  style={[styles.goBackButton, { backgroundColor: '#10B981', justifyContent: 'center', marginBottom: 10 }]}
+                  onPress={handleAddCustomExercise}
+                >
+                  <Plus size={18} color="#0F172A" />
+                  <Text style={styles.goBackButtonText}>
+                    AÑADIR «{customExerciseName.trim()}» A {customBlocks[activeBlockIdx]?.title.toUpperCase()}
+                  </Text>
+                </TouchableOpacity>
+              )}
+
               <TextInput
                 style={[styles.notesInput, { minHeight: 42, marginBottom: 8 }]}
                 value={customExerciseName}
