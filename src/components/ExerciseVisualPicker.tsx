@@ -19,6 +19,7 @@ export interface VisualExerciseItem {
     | 'ohp'
     | 'pulldown'
     | 'cable_row'
+    | 'single_arm_row'
     | 'leg_press'
     | 'leg_ext'
     | 'leg_curl'
@@ -28,6 +29,8 @@ export interface VisualExerciseItem {
     | 'bicep_curl'
     | 'tricep_cable'
     | 'barbell_row'
+    | 'lateral_raise'
+    | 'shrugs'
     | 'plank'
     | 'crunch'
     | 'leg_raises'
@@ -55,9 +58,12 @@ export const GYM_VISUAL_EXERCISES: VisualExerciseItem[] = [
   { id: 'ex_pec_deck', name: 'Contractora / Pec Deck (Máquina)', shortName: 'Pec Deck', group: 'Pecho', subGroup: 'Máquinas', iconType: 'pec_deck' },
   { id: 'ex_pulldown', name: 'Jalón al Pecho (Polea)', shortName: 'Jalón Polea', group: 'Espalda', subGroup: 'Máquinas', iconType: 'pulldown' },
   { id: 'ex_cable_row', name: 'Remo en Polea Baja (Gironda)', shortName: 'Remo Polea', group: 'Espalda', subGroup: 'Máquinas', iconType: 'cable_row' },
+  { id: 'ex_single_arm_row', name: 'Remo en Polea a Una Mano', shortName: 'Remo 1 Mano', group: 'Espalda', subGroup: 'Máquinas', iconType: 'single_arm_row' },
   { id: 'ex_barbell_row', name: 'Remo con Barra', shortName: 'Remo Barra', group: 'Espalda', iconType: 'barbell_row' },
   { id: 'ex_pullup', name: 'Dominadas', shortName: 'Dominadas', group: 'Espalda', iconType: 'pullup' },
   { id: 'ex_ohp', name: 'Press Militar', shortName: 'Press Militar', group: 'Hombro', iconType: 'ohp' },
+  { id: 'ex_lateral_raise', name: 'Aperturas de Hombro (Elevaciones Laterales)', shortName: 'Aperturas Hombro', group: 'Hombro', iconType: 'lateral_raise' },
+  { id: 'ex_shrugs', name: 'Trapecio (Encogimientos)', shortName: 'Trapecio', group: 'Hombro', iconType: 'shrugs' },
   { id: 'ex_bicep', name: 'Curl de Bíceps (Mancuernas)', shortName: 'Curl Bíceps', group: 'Brazos', iconType: 'bicep_curl' },
   { id: 'ex_tricep', name: 'Tríceps en Polea', shortName: 'Tríceps Polea', group: 'Brazos', subGroup: 'Máquinas', iconType: 'tricep_cable' },
   { id: 'ex_plank', name: 'Plancha Abdominal (Plank)', shortName: 'Plancha', group: 'Core', iconType: 'plank' },
@@ -404,6 +410,37 @@ const ExerciseIllustration: React.FC<{ type: VisualExerciseItem['iconType']; act
           <Circle cx="24" cy="19" r="3.5" fill={body} />
           <Path d="M22 9 L26 22 M34 9 L29 22 M26 22 L28 36 L40 11" stroke={body} strokeWidth="2.6" fill="none" strokeLinecap="round" />
           <Circle cx="40" cy="10" r="2.2" fill={accent} />
+        </G>
+      )}
+
+      {type === 'single_arm_row' && (
+        <G>
+          <Rect x="10" y="10" width="10" height="38" rx="2" stroke={frame} strokeWidth="2" fill="none" />
+          <Rect x="12" y="22" width="6" height="12" fill={accent} />
+          <Line x1="20" y1="28" x2="36" y2="28" stroke={accent} strokeWidth="2.2" />
+          <Circle cx="44" cy="15" r="3.5" fill={body} />
+          <Path d="M44 19 L43 32 L38 46 M43 32 L49 46 M43 23 L35 28" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'lateral_raise' && (
+        <G>
+          <Circle cx="32" cy="14" r="3.8" fill={body} />
+          <Path d="M32 18 L32 34 L27 47 M32 34 L37 47" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <Line x1="12" y1="21" x2="52" y2="21" stroke={body} strokeWidth="2.8" strokeLinecap="round" />
+          <Rect x="9" y="18" width="5" height="6" rx="1" fill={accent} />
+          <Rect x="50" y="18" width="5" height="6" rx="1" fill={accent} />
+          <Path d="M16 14 Q14 18 14 21 M48 14 Q50 18 50 21" stroke={accent} strokeWidth="1.8" fill="none" />
+        </G>
+      )}
+
+      {type === 'shrugs' && (
+        <G>
+          <Circle cx="32" cy="15" r="3.8" fill={body} />
+          <Path d="M32 19 L32 34 L27 47 M32 34 L37 47 M24 22 L22 36 M40 22 L42 36" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <Rect x="19" y="36" width="6" height="4" rx="1" fill={accent} />
+          <Rect x="39" y="36" width="6" height="4" rx="1" fill={accent} />
+          <Path d="M22 17 L22 11 M20 13 L22 11 L24 13 M42 17 L42 11 M40 13 L42 11 L44 13" stroke={accent} strokeWidth="2" fill="none" strokeLinecap="round" />
         </G>
       )}
     </Svg>
