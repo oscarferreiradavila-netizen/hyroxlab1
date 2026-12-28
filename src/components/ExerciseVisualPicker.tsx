@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import Svg, { Rect, Circle, Line, Path, G } from 'react-native-svg';
 
-export type ExerciseGroup = 'Todos' | 'Pierna' | 'Pecho' | 'Espalda' | 'Hombro' | 'Brazos' | 'Máquinas' | 'Ergómetros';
+export type ExerciseGroup = 'Todos' | 'Pierna' | 'Pecho' | 'Espalda' | 'Hombro' | 'Brazos' | 'Máquinas' | 'Cardio / Erg';
 
 export interface VisualExerciseItem {
   id: string;
   name: string;
   shortName: string;
   group: Exclude<ExerciseGroup, 'Todos'>;
-  subGroup?: 'Máquinas' | 'Ergómetros';
+  subGroup?: 'Máquinas' | 'Cardio / Erg';
   iconType:
     | 'squat'
     | 'deadlift'
@@ -28,7 +28,8 @@ export interface VisualExerciseItem {
     | 'barbell_row'
     | 'row_erg'
     | 'bike_erg'
-    | 'skierg';
+    | 'skierg'
+    | 'running';
 }
 
 export const GYM_VISUAL_EXERCISES: VisualExerciseItem[] = [
@@ -47,10 +48,11 @@ export const GYM_VISUAL_EXERCISES: VisualExerciseItem[] = [
   { id: 'ex_ohp', name: 'Press Militar', shortName: 'Press Militar', group: 'Hombro', iconType: 'ohp' },
   { id: 'ex_bicep', name: 'Curl de Bíceps (Mancuernas)', shortName: 'Curl Bíceps', group: 'Brazos', iconType: 'bicep_curl' },
   { id: 'ex_tricep', name: 'Tríceps en Polea', shortName: 'Tríceps Polea', group: 'Brazos', subGroup: 'Máquinas', iconType: 'tricep_cable' },
-  { id: 'ex_row_erg_gym', name: 'Remo Gym (RowErg)', shortName: 'Remo Gym', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'row_erg' },
-  { id: 'ex_row_erg_casa', name: 'Remo Casa', shortName: 'Remo Casa', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'row_erg' },
-  { id: 'ex_bike_erg', name: 'BikeErg', shortName: 'BikeErg', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'bike_erg' },
-  { id: 'ex_skierg', name: 'SkiErg', shortName: 'SkiErg', group: 'Ergómetros', subGroup: 'Ergómetros', iconType: 'skierg' },
+  { id: 'ex_running', name: 'Carrera (Correr)', shortName: 'Correr', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'running' },
+  { id: 'ex_row_erg_gym', name: 'Remo Gym (RowErg)', shortName: 'Remo Gym', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'row_erg' },
+  { id: 'ex_row_erg_casa', name: 'Remo Casa', shortName: 'Remo Casa', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'row_erg' },
+  { id: 'ex_bike_erg', name: 'BikeErg', shortName: 'BikeErg', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'bike_erg' },
+  { id: 'ex_skierg', name: 'SkiErg', shortName: 'SkiErg', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'skierg' },
 ];
 
 const ExerciseIllustration: React.FC<{ type: VisualExerciseItem['iconType']; active: boolean }> = ({
@@ -271,6 +273,16 @@ const ExerciseIllustration: React.FC<{ type: VisualExerciseItem['iconType']; act
           <Path d="M42 19 L40 34 L36 47 M40 34 L46 47 M41 22 L33 28" stroke={body} strokeWidth="2.6" fill="none" strokeLinecap="round" />
         </G>
       )}
+
+      {type === 'running' && (
+        <G>
+          <Line x1="10" y1="47" x2="54" y2="47" stroke={accent} strokeWidth="2.5" strokeLinecap="round" />
+          <Circle cx="36" cy="12" r="4" fill={body} />
+          <Path d="M35 16 L31 28 L22 36 L16 44 M31 28 L41 34 L39 45 M34 20 L43 24 M33 20 L25 24" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <Line x1="12" y1="22" x2="20" y2="22" stroke={accent} strokeWidth="2" strokeLinecap="round" />
+          <Line x1="10" y1="28" x2="18" y2="28" stroke={accent} strokeWidth="2" strokeLinecap="round" />
+        </G>
+      )}
     </Svg>
   );
 };
@@ -289,14 +301,14 @@ export const ExerciseVisualPicker: React.FC<ExerciseVisualPickerProps> = ({
   const [group, setGroup] = useState<ExerciseGroup>('Todos');
 
   const groups: ExerciseGroup[] = includeErgs
-    ? ['Todos', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos', 'Ergómetros']
+    ? ['Todos', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos', 'Cardio / Erg']
     : ['Todos', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos'];
 
   const items = GYM_VISUAL_EXERCISES.filter((item) => {
-    if (!includeErgs && item.group === 'Ergómetros') return false;
+    if (!includeErgs && item.group === 'Cardio / Erg') return false;
     if (group === 'Todos') return true;
     if (group === 'Máquinas') return item.subGroup === 'Máquinas';
-    if (group === 'Ergómetros') return item.group === 'Ergómetros';
+    if (group === 'Cardio / Erg') return item.group === 'Cardio / Erg';
     return item.group === group;
   });
 
