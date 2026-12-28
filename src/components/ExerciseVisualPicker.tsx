@@ -34,6 +34,9 @@ export interface VisualExerciseItem {
     | 'russian_twist'
     | 'bicycle_crunch'
     | 'mountain_climbers'
+    | 'ab_wheel'
+    | 'hanging_obliques'
+    | 't2b'
     | 'row_erg'
     | 'bike_erg'
     | 'skierg'
@@ -63,6 +66,9 @@ export const GYM_VISUAL_EXERCISES: VisualExerciseItem[] = [
   { id: 'ex_russian_twist', name: 'Giros Rusos (Russian Twist)', shortName: 'Giros Rusos', group: 'Core', iconType: 'russian_twist' },
   { id: 'ex_bicycle', name: 'Abdominales Bicicleta', shortName: 'Bicicleta Abs', group: 'Core', iconType: 'bicycle_crunch' },
   { id: 'ex_climbers', name: 'Escaladores (Mountain Climbers)', shortName: 'Escaladores', group: 'Core', iconType: 'mountain_climbers' },
+  { id: 'ex_ab_wheel', name: 'Rodillo Abdominal (Ab Wheel)', shortName: 'Rodillo', group: 'Core', iconType: 'ab_wheel' },
+  { id: 'ex_hanging_obliques', name: 'Oblicuos Colgado en Barra', shortName: 'Oblicuos Colgado', group: 'Core', iconType: 'hanging_obliques' },
+  { id: 'ex_t2b', name: 'Toes to Bar (T2B)', shortName: 'T2B', group: 'Core', iconType: 't2b' },
   { id: 'ex_burpee', name: 'Burpees', shortName: 'Burpees', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'burpee' },
   { id: 'ex_running', name: 'Carrera (Correr)', shortName: 'Correr', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'running' },
   { id: 'ex_row_erg_gym', name: 'Remo Gym (RowErg)', shortName: 'Remo Gym', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'row_erg' },
@@ -371,6 +377,33 @@ const ExerciseIllustration: React.FC<{ type: VisualExerciseItem['iconType']; act
           <Circle cx="47" cy="21" r="3.5" fill={body} />
           <Path d="M12 43 L44 25 M41 27 L43 44 M28 34 L34 42 M18 39 L26 30" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
           <Line x1="25" y1="22" x2="35" y2="22" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'ab_wheel' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2.2" strokeLinecap="round" />
+          <Circle cx="47" cy="40" r="5" stroke={accent} strokeWidth="2.8" fill="none" />
+          <Circle cx="34" cy="23" r="3.5" fill={body} />
+          <Path d="M13 43 L20 35 L33 27 L45 39" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'hanging_obliques' && (
+        <G>
+          <Line x1="12" y1="9" x2="52" y2="9" stroke={accent} strokeWidth="3.2" strokeLinecap="round" />
+          <Circle cx="32" cy="17" r="3.5" fill={body} />
+          <Path d="M25 9 L28 21 L36 21 L39 9 M32 21 L31 32 L43 29 L41 39 M31 32 L38 35" stroke={body} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          <Path d="M37 25 Q46 27 45 35" stroke={accent} strokeWidth="2" fill="none" strokeDasharray="2,2" />
+        </G>
+      )}
+
+      {type === 't2b' && (
+        <G>
+          <Line x1="12" y1="9" x2="52" y2="9" stroke={accent} strokeWidth="3.2" strokeLinecap="round" />
+          <Circle cx="24" cy="19" r="3.5" fill={body} />
+          <Path d="M22 9 L26 22 M34 9 L29 22 M26 22 L28 36 L40 11" stroke={body} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          <Circle cx="40" cy="10" r="2.2" fill={accent} />
         </G>
       )}
     </Svg>
