@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,10 @@ import {
   Alert,
   Modal,
   TextInput,
+  AppState,
+  Platform,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Play, Pause, RotateCcw, Check, Plus, Minus, Flag, ArrowLeft, X } from 'lucide-react-native';
 import { useTrainingStore } from '../store/useTrainingStore';
 import { showAlert } from '../utils/alert';
@@ -87,10 +90,13 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [customNotes, setCustomNotes] = useState('');
   const [isSavingCompletedCustom, setIsSavingCompletedCustom] = useState(false);
 
-  // Temporizador Gym
+  // Temporizador Gym (basado en reloj real para no perder tiempo al cambiar de app)
   const [seconds, setSeconds] = useState(0);
   const [isActive, setIsActive] = useState(false);
   const [lapStartSec, setLapStartSec] = useState(0);
+  const accumulatedSecRef = useRef(0);
+  const startedAtMsRef = useRef<number | null>(null);
+  const lapStartRef = useRef(0);
   const [showAddLiveExercise, setShowAddLiveExercise] = useState(false);
   const [liveNewExName, setLiveNewExName] = useState('');
   const [liveNewExKg, setLiveNewExKg] = useState('');
@@ -108,19 +114,125 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const [includeInStats, setIncludeInStats] = useState(false);
   const [isAnalyzingFinish, setIsAnalyzingFinish] = useState(false);
 
-  useEffect(() => {
+  const persistTimer = (wId: string | undefined, acc: number, startedMs: number | null, lap: number) => {
+    if (!wId) return;
+    AsyncStorage.setItem(
+      `@hyroxlab_timer_${wId}`,
+      JSON.stringify({ accumulatedSec: acc, startedAtMs: startedMs, lapStartSec: lap })
+    ).catch(() => {});
+  };
+
+  const syncNow = () => {
+    const nowSec =
+      startedAtMsRef.current !== null
+        ? accumulatedSecRef.current + Math.max(0, Math.floor((Date.now() - startedAtMsRef.current) / 1000))
+        : accumulatedSecRef.current;
+    setSeconds(nowSec);
+    return nowSec;
+  };
+
+  const startTimer = () => {
+    if (startedAtMsRef.current !== null) return;
+    const now = Date.now();
+    startedAtMsRef.current = now;
+    setIsActive(true);
+    persistTimer(activeWorkout?.id, accumulatedSecRef.current, now, lapStartRef.current);
+  };
+
+  const pauseTimer = () => {
+    const nowSec = syncNow();
+    accumulatedSecRef.current = nowSec;
+    startedAtMsRef.current = null;
+    setIsActive(false);
+    persistTimer(activeWorkout?.id, nowSec, null, lapStartRef.current);
+  };
+
+  const resetTimer = (clearStorage = false) => {
+    accumulatedSecRef.current = 0;
+    startedAtMsRef.current = null;
+    lapStartRef.current = 0;
     setSeconds(0);
     setLapStartSec(0);
     setIsActive(false);
+    if (clearStorage && activeWorkout?.id) {
+      AsyncStorage.removeItem(`@hyroxlab_timer_${activeWorkout.id}`).catch(() => {});
+    } else {
+      persistTimer(activeWorkout?.id, 0, null, 0);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
     setIncludeInStats(Boolean(activeWorkout?.isStarred || activeWorkout?.isAssessment || activeWorkout?.isMonthlyTest));
+
+    if (!activeWorkout?.id) {
+      accumulatedSecRef.current = 0;
+      startedAtMsRef.current = null;
+      lapStartRef.current = 0;
+      setSeconds(0);
+      setLapStartSec(0);
+      setIsActive(false);
+      return;
+    }
+
+    AsyncStorage.getItem(`@hyroxlab_timer_${activeWorkout.id}`)
+      .then((raw) => {
+        if (cancelled) return;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const acc = typeof parsed.accumulatedSec === 'number' ? parsed.accumulatedSec : 0;
+          const started = typeof parsed.startedAtMs === 'number' ? parsed.startedAtMs : null;
+          const lap = typeof parsed.lapStartSec === 'number' ? parsed.lapStartSec : 0;
+          accumulatedSecRef.current = acc;
+          startedAtMsRef.current = started;
+          lapStartRef.current = lap;
+          setLapStartSec(lap);
+          setIsActive(started !== null);
+          const nowSec = started !== null ? acc + Math.max(0, Math.floor((Date.now() - started) / 1000)) : acc;
+          setSeconds(nowSec);
+        } else {
+          accumulatedSecRef.current = 0;
+          startedAtMsRef.current = null;
+          lapStartRef.current = 0;
+          setSeconds(0);
+          setLapStartSec(0);
+          setIsActive(false);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [activeWorkout?.id]);
 
   useEffect(() => {
     if (!isActive) return;
-    const interval = setInterval(() => {
-      setSeconds((s) => s + 1);
-    }, 1000);
-    return () => clearInterval(interval);
+    syncNow();
+    const interval = setInterval(syncNow, 500);
+
+    const onAppState = (state: string) => {
+      if (state === 'active') syncNow();
+    };
+    const appSub = AppState.addEventListener('change', onAppState);
+
+    let onVis: (() => void) | null = null;
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      onVis = () => {
+        if (!document.hidden) syncNow();
+      };
+      document.addEventListener('visibilitychange', onVis);
+      window.addEventListener('focus', syncNow);
+    }
+
+    return () => {
+      clearInterval(interval);
+      appSub.remove();
+      if (Platform.OS === 'web' && typeof document !== 'undefined' && onVis) {
+        document.removeEventListener('visibilitychange', onVis);
+        window.removeEventListener('focus', syncNow);
+      }
+    };
   }, [isActive]);
 
   const formatTimer = (totalSec: number) => {
@@ -215,19 +327,22 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   const handleNextStationLap = () => {
     const next = getNextPendingSet();
     if (!next) return;
-    if (!isActive && seconds === lapStartSec) {
-      setIsActive(true);
+    const currentSec = syncNow();
+    if (!isActive && currentSec === lapStartRef.current) {
+      startTimer();
       return;
     }
-    const splitSec = Math.max(1, seconds - lapStartSec);
+    const splitSec = Math.max(1, currentSec - lapStartRef.current);
     updateActiveSet(next.bIdx, next.sIdx, {
       actualDurationSec: splitSec,
       completed: true,
     });
-    setLapStartSec(seconds);
+    lapStartRef.current = currentSec;
+    setLapStartSec(currentSec);
+    persistTimer(activeWorkout?.id, accumulatedSecRef.current, startedAtMsRef.current, currentSec);
     if (next.remainingCount === 1) {
-      setIsActive(false);
-      const computedMins = seconds >= 60 ? Math.round(seconds / 60) : (activeWorkout?.durationMin || 45);
+      pauseTimer();
+      const computedMins = currentSec >= 60 ? Math.round(currentSec / 60) : (activeWorkout?.durationMin || 45);
       setManualDurationMin(computedMins.toString());
       setShowFinishModal(true);
     }
@@ -267,9 +382,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
 
     setIsAnalyzingFinish(false);
     setShowFinishModal(false);
-    setIsActive(false);
-    setSeconds(0);
-    setLapStartSec(0);
+    resetTimer(true);
     setNotes('');
     setAvgHrInput('');
     setMaxHrInput('');
@@ -1072,6 +1185,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                   text: 'Descartar',
                   style: 'destructive',
                   onPress: () => {
+                    resetTimer(true);
                     clearActiveWorkout();
                     onBackToToday();
                   },
@@ -1088,7 +1202,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
         <View style={styles.timerControlsRow}>
           <TouchableOpacity
             style={[styles.timerButton, isActive ? styles.timerButtonPause : styles.timerButtonPlay]}
-            onPress={() => setIsActive(!isActive)}
+            onPress={() => (isActive ? pauseTimer() : startTimer())}
           >
             {isActive ? (
               <>
@@ -1105,11 +1219,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
 
           <TouchableOpacity
             style={styles.timerButtonReset}
-            onPress={() => {
-              setIsActive(false);
-              setSeconds(0);
-              setLapStartSec(0);
-            }}
+            onPress={() => resetTimer(false)}
           >
             <RotateCcw size={18} color="#94A3B8" />
           </TouchableOpacity>
