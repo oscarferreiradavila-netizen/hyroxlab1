@@ -580,7 +580,7 @@ export const ExerciseVisualPicker: React.FC<ExerciseVisualPickerProps> = ({
   return (
     <View style={styles.wrapper}>
       <Text style={styles.helperTitle}>Toca una máquina o ejercicio (sin escribir):</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.groupScroll}>
+      <View style={styles.groupWrap}>
         {groups.map((g) => {
           const active = group === g;
           return (
@@ -593,7 +593,7 @@ export const ExerciseVisualPicker: React.FC<ExerciseVisualPickerProps> = ({
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </View>
 
       <View style={styles.grid}>
         {items.map((item) => {
@@ -627,17 +627,19 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     marginBottom: 8,
   },
-  groupScroll: {
+  groupWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
     marginBottom: 10,
   },
   groupChip: {
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#0F172A',
     borderWidth: 1,
     borderColor: '#334155',
-    marginRight: 6,
   },
   groupChipActive: {
     backgroundColor: 'rgba(245, 158, 11, 0.2)',
@@ -659,7 +661,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '31%',
-    flexGrow: 1,
+    maxWidth: '33%',
     backgroundColor: '#0F172A',
     borderRadius: 12,
     paddingVertical: 8,

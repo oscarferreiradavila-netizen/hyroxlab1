@@ -121,8 +121,8 @@ export default function App() {
           onPress={() => setCurrentTab('stats')}
         >
           <BarChart2 size={20} color={currentTab === 'stats' ? '#F59E0B' : '#64748B'} />
-          <Text style={[styles.tabLabel, currentTab === 'stats' && styles.tabLabelActive]}>
-            Estadísticas
+          <Text style={[styles.tabLabel, currentTab === 'stats' && styles.tabLabelActive]} numberOfLines={1}>
+            Stats
           </Text>
         </TouchableOpacity>
 
@@ -159,6 +159,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    minHeight: 0,
   },
   tabBar: {
     flexDirection: 'row',
@@ -166,23 +167,25 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#1E293B',
     paddingVertical: 8,
-    paddingBottom: 10,
+    paddingBottom: 12,
     justifyContent: 'space-around',
   },
   tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
+    paddingHorizontal: 2,
     flex: 1,
   },
   tabItemActive: {
     // Activo
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
     color: '#64748B',
     marginTop: 4,
+    textAlign: 'center',
   },
   tabLabelActive: {
     color: '#F59E0B',

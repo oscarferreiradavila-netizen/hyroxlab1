@@ -849,11 +849,11 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                     ⚡ CONFIGURADOR HYROX (ESTACIONES Y CARRERAS)
                   </Text>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
                     <Text style={{ color: '#CBD5E1', fontSize: 12, fontWeight: '800' }}>
                       Nº DE ESTACIONES:
                     </Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                       {[4, 6, 8, 16].map((n) => (
                         <TouchableOpacity
                           key={n}
@@ -1843,6 +1843,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
       {/* MODAL DE FINALIZACIÓN Y RPE */}
       <Modal visible={showFinishModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} style={{ maxHeight: '90%' }}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>REGISTRO DE SESIÓN</Text>
 
@@ -1978,6 +1979,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
               </TouchableOpacity>
             </View>
           </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -1987,6 +1989,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: '#0F172A',
   },
   emptyContainer: {
@@ -2019,9 +2022,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   goBackButtonText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#0F172A',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   timerHud: {
     backgroundColor: '#1E293B',
