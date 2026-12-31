@@ -80,6 +80,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
   ]);
   const [activeBlockIdx, setActiveBlockIdx] = useState(0);
   const [hyroxStationCount, setHyroxStationCount] = useState(8);
+  const [activeHyroxSlot, setActiveHyroxSlot] = useState(0);
 
   // Campos extra cuando se registra un entrenamiento ya hecho (sin iniciar)
   const [customDateStr, setCustomDateStr] = useState(daysAgoIso(0));
@@ -819,8 +820,18 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                   completed: false,
                 };
                 setCustomBlocks((prev) =>
-                  prev.map((blk, i) => (i === activeBlockIdx ? { ...blk, sets: [...blk.sets, newSet] } : blk))
+                  prev.map((blk, i) => {
+                    if (i !== activeBlockIdx) return blk;
+                    const nextSets = [...blk.sets];
+                    if (activeHyroxSlot < nextSets.length) {
+                      nextSets[activeHyroxSlot] = newSet;
+                    } else {
+                      nextSets.push(newSet);
+                    }
+                    return { ...blk, sets: nextSets };
+                  })
                 );
+                setActiveHyroxSlot((slot) => Math.min(hyroxStationCount - 1, slot + 1));
               };
 
               const handleLoadNHyroxStations = () => {
@@ -896,12 +907,46 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                   >
                     <Plus size={16} color="#0F172A" />
                     <Text style={styles.goBackButtonText}>
-                      CARGAR CIRCUITO DE {hyroxStationCount} ESTACIONES HYROX
+                      AUTO-RELLENAR {hyroxStationCount} ESTACIONES OFICIALES
                     </Text>
                   </TouchableOpacity>
 
+                  <Text style={{ color: '#38BDF8', fontSize: 11.5, fontWeight: '900', marginBottom: 6 }}>
+                    CARGAR ESTACIÓN POR ESTACIÓN (ELIGIENDO {activeHyroxSlot + 1} DE {hyroxStationCount}):
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
+                    {Array.from({ length: hyroxStationCount }).map((_, idx) => {
+                      const assigned = customBlocks[activeBlockIdx]?.sets[idx];
+                      const isCurrent = activeHyroxSlot === idx;
+                      return (
+                        <TouchableOpacity
+                          key={`slot_${idx}`}
+                          style={{
+                            backgroundColor: isCurrent ? '#38BDF8' : assigned ? 'rgba(16, 185, 129, 0.16)' : '#0F172A',
+                            borderWidth: 1,
+                            borderColor: isCurrent ? '#38BDF8' : assigned ? '#10B981' : '#334155',
+                            paddingHorizontal: 8,
+                            paddingVertical: 5,
+                            borderRadius: 8,
+                          }}
+                          onPress={() => setActiveHyroxSlot(idx)}
+                        >
+                          <Text
+                            style={{
+                              color: isCurrent ? '#0F172A' : assigned ? '#10B981' : '#94A3B8',
+                              fontSize: 11,
+                              fontWeight: '800',
+                            }}
+                          >
+                            {idx + 1}. {assigned ? assigned.exerciseName.split(' ')[0] : 'Vacía'}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
                   <Text style={{ color: '#94A3B8', fontSize: 11, fontWeight: '800', marginBottom: 6 }}>
-                    O toca para añadir estaciones sueltas:
+                    Toca qué poner en la Estación {activeHyroxSlot + 1}:
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     {hyroxChips.map((chip) => (
