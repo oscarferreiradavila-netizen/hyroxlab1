@@ -2,7 +2,18 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import Svg, { Rect, Circle, Line, Path, G } from 'react-native-svg';
 
-export type ExerciseGroup = 'Todos' | 'Pierna' | 'Pecho' | 'Espalda' | 'Hombro' | 'Brazos' | 'Core' | 'Máquinas' | 'Cardio / Erg';
+export type ExerciseGroup =
+  | 'Todos'
+  | 'Hyrox'
+  | 'Halterofilia / KTB'
+  | 'Pierna'
+  | 'Pecho'
+  | 'Espalda'
+  | 'Hombro'
+  | 'Brazos'
+  | 'Core'
+  | 'Máquinas'
+  | 'Cardio / Erg';
 
 export interface VisualExerciseItem {
   id: string;
@@ -40,6 +51,14 @@ export interface VisualExerciseItem {
     | 'ab_wheel'
     | 'hanging_obliques'
     | 't2b'
+    | 'ktb_swing'
+    | 'snatch'
+    | 'clean_jerk'
+    | 'thruster'
+    | 'sled'
+    | 'farmers_carry'
+    | 'wall_balls'
+    | 'lunges'
     | 'row_erg'
     | 'bike_erg'
     | 'skierg'
@@ -75,6 +94,17 @@ export const GYM_VISUAL_EXERCISES: VisualExerciseItem[] = [
   { id: 'ex_ab_wheel', name: 'Rodillo Abdominal (Ab Wheel)', shortName: 'Rodillo', group: 'Core', iconType: 'ab_wheel' },
   { id: 'ex_hanging_obliques', name: 'Oblicuos Colgado en Barra', shortName: 'Oblicuos Colgado', group: 'Core', iconType: 'hanging_obliques' },
   { id: 'ex_t2b', name: 'Toes to Bar (T2B)', shortName: 'T2B', group: 'Core', iconType: 't2b' },
+  { id: 'ex_ktb_swing', name: 'Kettlebell Swing (KTB)', shortName: 'KTB Swing', group: 'Halterofilia / KTB', iconType: 'ktb_swing' },
+  { id: 'ex_ktb_clean', name: 'Kettlebell Clean & Press (KTB)', shortName: 'KTB Clean&Press', group: 'Halterofilia / KTB', iconType: 'ktb_swing' },
+  { id: 'ex_snatch', name: 'Snatch (Arrancada)', shortName: 'Snatch', group: 'Halterofilia / KTB', iconType: 'snatch' },
+  { id: 'ex_clean_jerk', name: 'Clean & Jerk (Cargada y Envión)', shortName: 'Clean & Jerk', group: 'Halterofilia / KTB', iconType: 'clean_jerk' },
+  { id: 'ex_clean', name: 'Clean (Cargada)', shortName: 'Clean', group: 'Halterofilia / KTB', iconType: 'clean_jerk' },
+  { id: 'ex_thruster', name: 'Thruster', shortName: 'Thruster', group: 'Halterofilia / KTB', iconType: 'thruster' },
+  { id: 'ex_sled_push', name: 'Sled Push 50m', shortName: 'Sled Push', group: 'Hyrox', iconType: 'sled' },
+  { id: 'ex_sled_pull', name: 'Sled Pull 50m', shortName: 'Sled Pull', group: 'Hyrox', iconType: 'sled' },
+  { id: 'ex_farmers', name: 'Farmers Carry 200m', shortName: 'Farmers Carry', group: 'Hyrox', iconType: 'farmers_carry' },
+  { id: 'ex_lunges', name: 'Sandbag Lunges 100m', shortName: 'Sandbag Lunges', group: 'Hyrox', iconType: 'lunges' },
+  { id: 'ex_wall_balls', name: 'Wall Balls 100', shortName: 'Wall Balls', group: 'Hyrox', iconType: 'wall_balls' },
   { id: 'ex_burpee', name: 'Burpees', shortName: 'Burpees', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'burpee' },
   { id: 'ex_running', name: 'Carrera (Correr)', shortName: 'Correr', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'running' },
   { id: 'ex_row_erg_gym', name: 'Remo Gym (RowErg)', shortName: 'Remo Gym', group: 'Cardio / Erg', subGroup: 'Cardio / Erg', iconType: 'row_erg' },
@@ -443,6 +473,81 @@ const ExerciseIllustration: React.FC<{ type: VisualExerciseItem['iconType']; act
           <Path d="M22 17 L22 11 M20 13 L22 11 L24 13 M42 17 L42 11 M40 13 L42 11 L44 13" stroke={accent} strokeWidth="2" fill="none" strokeLinecap="round" />
         </G>
       )}
+
+      {type === 'ktb_swing' && (
+        <G>
+          <Circle cx="26" cy="17" r="3.8" fill={body} />
+          <Path d="M26 21 L24 34 L19 47 M24 34 L31 47 M26 24 L42 22" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <Path d="M43 18 A4 4 0 0 1 49 18" stroke={accent} strokeWidth="2" fill="none" />
+          <Circle cx="46" cy="24" r="5" fill={accent} />
+        </G>
+      )}
+
+      {type === 'snatch' && (
+        <G>
+          <Line x1="8" y1="9" x2="56" y2="9" stroke={accent} strokeWidth="3" />
+          <Circle cx="10" cy="9" r="4" fill={accent} />
+          <Circle cx="54" cy="9" r="4" fill={accent} />
+          <Circle cx="32" cy="21" r="3.5" fill={body} />
+          <Path d="M32 25 L32 37 L25 47 M32 37 L39 47 M18 9 L28 27 M46 9 L36 27" stroke={body} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'clean_jerk' && (
+        <G>
+          <Line x1="10" y1="21" x2="54" y2="21" stroke={accent} strokeWidth="3" />
+          <Circle cx="12" cy="21" r="4.5" fill={accent} />
+          <Circle cx="52" cy="21" r="4.5" fill={accent} />
+          <Circle cx="32" cy="14" r="3.5" fill={body} />
+          <Path d="M32 18 L32 34 L25 47 M32 34 L39 47 M26 21 L28 26 M38 21 L36 26" stroke={body} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'thruster' && (
+        <G>
+          <Line x1="12" y1="12" x2="52" y2="12" stroke={accent} strokeWidth="3" />
+          <Circle cx="14" cy="12" r="4" fill={accent} />
+          <Circle cx="50" cy="12" r="4" fill={accent} />
+          <Circle cx="32" cy="19" r="3.5" fill={body} />
+          <Path d="M32 23 L32 36 L26 47 M32 36 L38 47 M24 12 L27 25 M40 12 L37 25" stroke={body} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'sled' && (
+        <G>
+          <Line x1="8" y1="45" x2="56" y2="45" stroke={frame} strokeWidth="2" />
+          <Path d="M34 45 L50 45 M38 45 L38 24 M48 45 L48 24" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+          <Rect x="39" y="34" width="8" height="9" fill={accent} />
+          <Circle cx="22" cy="21" r="3.5" fill={body} />
+          <Path d="M22 25 L26 35 L16 45 M26 35 L29 45 M25 28 L38 28" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'farmers_carry' && (
+        <G>
+          <Circle cx="32" cy="13" r="3.8" fill={body} />
+          <Path d="M32 17 L32 33 L27 47 M32 33 L37 47 M24 20 L21 34 M40 20 L43 34" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <Rect x="17" y="34" width="7" height="10" rx="2" fill={accent} />
+          <Rect x="40" y="34" width="7" height="10" rx="2" fill={accent} />
+        </G>
+      )}
+
+      {type === 'lunges' && (
+        <G>
+          <Circle cx="32" cy="13" r="3.8" fill={body} />
+          <Rect x="22" y="18" width="20" height="6" rx="3" fill={accent} />
+          <Path d="M32 24 L32 34 L43 37 L44 47 M32 34 L22 41 L18 47" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        </G>
+      )}
+
+      {type === 'wall_balls' && (
+        <G>
+          <Line x1="50" y1="8" x2="50" y2="47" stroke={frame} strokeWidth="3" />
+          <Circle cx="42" cy="13" r="5" fill={accent} />
+          <Circle cx="24" cy="20" r="3.5" fill={body} />
+          <Path d="M24 24 L23 36 L17 47 M23 36 L29 47 M25 27 L37 16" stroke={body} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        </G>
+      )}
     </Svg>
   );
 };
@@ -461,8 +566,8 @@ export const ExerciseVisualPicker: React.FC<ExerciseVisualPickerProps> = ({
   const [group, setGroup] = useState<ExerciseGroup>('Todos');
 
   const groups: ExerciseGroup[] = includeErgs
-    ? ['Todos', 'Core', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos', 'Cardio / Erg']
-    : ['Todos', 'Core', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos'];
+    ? ['Todos', 'Hyrox', 'Halterofilia / KTB', 'Core', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos', 'Cardio / Erg']
+    : ['Todos', 'Halterofilia / KTB', 'Core', 'Máquinas', 'Pierna', 'Pecho', 'Espalda', 'Hombro', 'Brazos'];
 
   const items = GYM_VISUAL_EXERCISES.filter((item) => {
     if (!includeErgs && item.group === 'Cardio / Erg') return false;

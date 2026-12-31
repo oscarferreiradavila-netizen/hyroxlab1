@@ -79,6 +79,7 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
     { id: 'cb_0', title: 'Superserie A', rounds: 3, sets: [] },
   ]);
   const [activeBlockIdx, setActiveBlockIdx] = useState(0);
+  const [hyroxStationCount, setHyroxStationCount] = useState(8);
 
   // Campos extra cuando se registra un entrenamiento ya hecho (sin iniciar)
   const [customDateStr, setCustomDateStr] = useState(daysAgoIso(0));
@@ -772,6 +773,159 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                 </View>
               </View>
             )}
+
+            {/* CONFIGURADOR RÁPIDO CUANDO ELIGE HYROX */}
+            {customModality === 'hyrox_adapted' && (() => {
+              const hyroxChips: { label: string; name: string; dist?: number; reps?: number }[] = [
+                { label: '+1 Km Carrera', name: 'Carrera 1.000m', dist: 1000 },
+                { label: '+500m Carrera', name: 'Carrera 500m', dist: 500 },
+                { label: '+SkiErg 1k', name: 'SkiErg 1.000m', dist: 1000 },
+                { label: '+Sled Push 50m', name: 'Sled Push 50m', dist: 50 },
+                { label: '+Sled Pull 50m', name: 'Sled Pull 50m', dist: 50 },
+                { label: '+Burpees 80m', name: 'Burpee Broad Jump 80m', dist: 80 },
+                { label: '+Remo 1k', name: 'Remo 1.000m', dist: 1000 },
+                { label: '+Farmers 200m', name: 'Farmers Carry 200m', dist: 200 },
+                { label: '+Lunges 100m', name: 'Sandbag Lunges 100m', dist: 100 },
+                { label: '+Wall Balls 100', name: 'Wall Balls 100', reps: 100 },
+              ];
+
+              const officialSequence: { name: string; dist?: number; reps?: number }[] = [
+                { name: 'Carrera Km 1', dist: 1000 },
+                { name: 'SkiErg 1.000m', dist: 1000 },
+                { name: 'Carrera Km 2', dist: 1000 },
+                { name: 'Sled Push 50m', dist: 50 },
+                { name: 'Carrera Km 3', dist: 1000 },
+                { name: 'Sled Pull 50m', dist: 50 },
+                { name: 'Carrera Km 4', dist: 1000 },
+                { name: 'Burpee Broad Jump 80m', dist: 80 },
+                { name: 'Carrera Km 5', dist: 1000 },
+                { name: 'Remo 1.000m', dist: 1000 },
+                { name: 'Carrera Km 6', dist: 1000 },
+                { name: 'Farmers Carry 200m', dist: 200 },
+                { name: 'Carrera Km 7', dist: 1000 },
+                { name: 'Sandbag Lunges 100m', dist: 100 },
+                { name: 'Carrera Km 8', dist: 1000 },
+                { name: 'Wall Balls 100', reps: 100 },
+              ];
+
+              const handleAddQuickHyrox = (st: { name: string; dist?: number; reps?: number }) => {
+                const newSet: WorkoutSet = {
+                  id: 'hx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                  exerciseName: st.name,
+                  targetDistanceM: st.dist,
+                  actualDistanceM: st.dist,
+                  targetReps: st.reps,
+                  actualReps: st.reps,
+                  completed: false,
+                };
+                setCustomBlocks((prev) =>
+                  prev.map((blk, i) => (i === activeBlockIdx ? { ...blk, sets: [...blk.sets, newSet] } : blk))
+                );
+              };
+
+              const handleLoadNHyroxStations = () => {
+                const base = Date.now();
+                const sets: WorkoutSet[] = [];
+                for (let i = 0; i < hyroxStationCount; i++) {
+                  const st = officialSequence[i % officialSequence.length];
+                  sets.push({
+                    id: `hxn_${base}_${i}`,
+                    exerciseName: st.name,
+                    targetDistanceM: st.dist,
+                    actualDistanceM: st.dist,
+                    targetReps: st.reps,
+                    actualReps: st.reps,
+                    completed: false,
+                  });
+                }
+                setCustomBlocks((prev) =>
+                  prev.map((blk, i) => (i === activeBlockIdx ? { ...blk, rounds: 1, sets } : blk))
+                );
+              };
+
+              return (
+                <View style={[styles.blockContainer, { borderColor: '#F59E0B', borderWidth: 1.5 }]}>
+                  <Text style={[styles.blockTitle, { color: '#F59E0B', marginBottom: 8 }]}>
+                    ⚡ CONFIGURADOR HYROX (ESTACIONES Y CARRERAS)
+                  </Text>
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <Text style={{ color: '#CBD5E1', fontSize: 12, fontWeight: '800' }}>
+                      Nº DE ESTACIONES:
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      {[4, 6, 8, 16].map((n) => (
+                        <TouchableOpacity
+                          key={n}
+                          style={{
+                            backgroundColor: hyroxStationCount === n ? '#F59E0B' : '#0F172A',
+                            paddingHorizontal: 9,
+                            paddingVertical: 5,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderColor: hyroxStationCount === n ? '#F59E0B' : '#334155',
+                          }}
+                          onPress={() => setHyroxStationCount(n)}
+                        >
+                          <Text style={{ color: hyroxStationCount === n ? '#0F172A' : '#CBD5E1', fontWeight: '900', fontSize: 12 }}>
+                            {n}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                      <TouchableOpacity
+                        style={styles.adjustButtonSmall}
+                        onPress={() => setHyroxStationCount((c) => Math.max(1, c - 1))}
+                      >
+                        <Minus size={14} color="#F8FAFC" />
+                      </TouchableOpacity>
+                      <Text style={{ color: '#F59E0B', fontWeight: '900', fontSize: 14, minWidth: 20, textAlign: 'center' }}>
+                        {hyroxStationCount}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.adjustButtonSmall}
+                        onPress={() => setHyroxStationCount((c) => Math.min(20, c + 1))}
+                      >
+                        <Plus size={14} color="#F8FAFC" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.goBackButton, { backgroundColor: '#F59E0B', justifyContent: 'center', marginBottom: 10 }]}
+                    onPress={handleLoadNHyroxStations}
+                  >
+                    <Plus size={16} color="#0F172A" />
+                    <Text style={styles.goBackButtonText}>
+                      CARGAR CIRCUITO DE {hyroxStationCount} ESTACIONES HYROX
+                    </Text>
+                  </TouchableOpacity>
+
+                  <Text style={{ color: '#94A3B8', fontSize: 11, fontWeight: '800', marginBottom: 6 }}>
+                    O toca para añadir estaciones sueltas:
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {hyroxChips.map((chip) => (
+                      <TouchableOpacity
+                        key={chip.label}
+                        style={{
+                          backgroundColor: '#0F172A',
+                          borderWidth: 1,
+                          borderColor: '#334155',
+                          paddingHorizontal: 9,
+                          paddingVertical: 6,
+                          borderRadius: 8,
+                        }}
+                        onPress={() => handleAddQuickHyrox(chip)}
+                      >
+                        <Text style={{ color: '#E2E8F0', fontSize: 11.5, fontWeight: '700' }}>
+                          {chip.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              );
+            })()}
 
             {/* SELECTOR DE SUPERSERIES / BLOQUES */}
             <Text style={styles.notesLabel}>SUPERSERIES / RONDAS (AGRUPA VARIOS EJERCICIOS):</Text>
