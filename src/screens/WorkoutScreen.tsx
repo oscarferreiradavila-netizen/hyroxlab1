@@ -419,8 +419,23 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
       completed: false,
     };
     setCustomBlocks((prev) =>
-      prev.map((blk, i) => (i === activeBlockIdx ? { ...blk, sets: [...blk.sets, newSet] } : blk))
+      prev.map((blk, i) => {
+        if (i !== activeBlockIdx) return blk;
+        if (customModality === 'hyrox_adapted' && activeHyroxSlot < hyroxStationCount) {
+          const nextSets = [...blk.sets];
+          if (activeHyroxSlot < nextSets.length) {
+            nextSets[activeHyroxSlot] = newSet;
+          } else {
+            nextSets.push(newSet);
+          }
+          return { ...blk, sets: nextSets };
+        }
+        return { ...blk, sets: [...blk.sets, newSet] };
+      })
     );
+    if (customModality === 'hyrox_adapted') {
+      setActiveHyroxSlot((slot) => Math.min(hyroxStationCount - 1, slot + 1));
+    }
     setCustomExerciseName('');
     setCustomWeight('');
     setCustomReps('');
@@ -929,7 +944,15 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                             paddingVertical: 5,
                             borderRadius: 8,
                           }}
-                          onPress={() => setActiveHyroxSlot(idx)}
+                          onPress={() => {
+                            setActiveHyroxSlot(idx);
+                            if (assigned) {
+                              setCustomExerciseName(assigned.exerciseName);
+                              setCustomWeight(assigned.targetWeightKg ? String(assigned.targetWeightKg) : '');
+                              setCustomReps(assigned.targetReps ? String(assigned.targetReps) : '');
+                              setCustomDistM(assigned.targetDistanceM ? String(assigned.targetDistanceM) : '');
+                            }
+                          }}
                         >
                           <Text
                             style={{
@@ -1094,7 +1117,9 @@ export const WorkoutScreen: React.FC<WorkoutScreenProps> = ({ onBackToToday }) =
                 >
                   <Plus size={18} color="#0F172A" />
                   <Text style={styles.goBackButtonText}>
-                    AÑADIR «{customExerciseName.trim()}» A {customBlocks[activeBlockIdx]?.title.toUpperCase()}
+                    {customModality === 'hyrox_adapted'
+                      ? `PONER «${customExerciseName.trim()}» EN ESTACIÓN ${activeHyroxSlot + 1}`
+                      : `AÑADIR «${customExerciseName.trim()}» A ${customBlocks[activeBlockIdx]?.title.toUpperCase()}`}
                   </Text>
                 </TouchableOpacity>
               )}
